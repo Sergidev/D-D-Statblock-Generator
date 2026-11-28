@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom'
 import type { AbilityKey, Entry, FormatOptions, Monster, OptionalProp, Section } from '../types'
 import { ABILITY_KEYS } from '../types'
 import { Editable } from './Editable'
-import { challengeText, fmtMod, isBulleted, newEntry, profBonus, uid } from '../lib/util'
+import { challengeText, fmtMod, mod, isBulleted, newEntry, profBonus, uid } from '../lib/util'
 import { fontCss, BODY_FONTS, HEADING_FONTS } from '../fonts'
 import { useT } from '../i18n'
 import { renderTemplate, TemplateContext } from '../lib/template'
+import { normalizeHp, syncPassive } from '../lib/props'
+import { PropPicker, type PickKind } from './PropPicker'
 
 const PROP_LABELS: Record<OptionalProp, string> = {
   saves: 'Saving Throws',
@@ -32,10 +34,11 @@ const Rule = () => (
   </svg>
 )
 
-function Line({ label, children }: { label: string; children: ReactNode }) {
+function Line({ label, children, picker }: { label: string; children: ReactNode; picker?: ReactNode }) {
   return (
     <div className="sb-line">
       <span className="sb-label">{label}</span> {children}
+      {picker}
     </div>
   )
 }
@@ -46,7 +49,8 @@ function Controls({ children }: { children: ReactNode }) {
 
 export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, image, format: f, onChange }, ref) {
   const t = useT()
-  const set = (patch: Partial<Monster>) => onChange({ ...m, ...patch })
+  // Passive Perception follows Wisdom, CR and the Perception skill while it is in sync.
+  const set = (patch: Partial<Monster>) => onChange(syncPassive(m, { ...m, ...patch }))
   const setAbility = (k: AbilityKey, v: string) => {
     const n = parseInt(v.replace(/[^\d-]/g, ''), 10)
     if (!Number.isNaN(n)) set({ abilities: { ...m.abilities, [k]: Math.max(0, Math.min(99, n)) } })
@@ -129,7 +133,13 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
           <Rule />
           <div className="sb-block">
             <Line label="Armor Class"><Editable value={m.ac} onChange={(ac) => set({ ac })} /></Line>
-            <Line label="Hit Points"><Editable value={m.hp} onChange={(hp) => set({ hp })} /></Line>
+            <Line label="Hit Points">
+              <Editable
+                value={m.hp}
+                placeholder="e.g. 10d12+80"
+                onChange={(hp) => set({ hp: hp === m.hp ? hp : normalizeHp(hp, mod(m.abilities.con)) })}
+              />
+            </Line>
             <Line label="Speed"><Editable value={m.speed} onChange={(speed) => set({ speed })} /></Line>
           </div>
           <Rule />
@@ -150,12 +160,34 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
           <Rule />
           <div className="sb-block sb-props-block">
             {PROP_ORDER.filter((k) => m.props[k] !== undefined).map((k) => (
-              <Line key={k} label={PROP_LABELS[k]}>
-                <Editable value={m.props[k] ?? ''} onChange={(v) => setProp(k, v)} autoEdit={m.props[k] === ''} />
+              <Line
+                key={k}
+                label={PROP_LABELS[k]}
+                picker={
+                  k !== 'gear' && (
+                    <PropPicker
+                      kind={k as PickKind}
+                      monster={m}
+                      value={m.props[k] ?? ''}
+                      onChange={(v) => setProp(k, v)}
+                      autoOpen={m.props[k] === ''}
+                      onClose={() => !m.props[k]?.trim() && setProp(k, '')}
+                    />
+                  )
+                }
+              >
+                <Editable value={m.props[k] ?? ''} onChange={(v) => setProp(k, v)} autoEdit={k === 'gear' && m.props[k] === ''} />
               </Line>
             ))}
-            <Line label="Senses"><Editable value={m.senses} onChange={(senses) => set({ senses })} /></Line>
-            <Line label="Languages"><Editable value={m.languages} onChange={(languages) => set({ languages })} /></Line>
+            <Line label="Senses" picker={<PropPicker kind="senses" monster={m} value={m.senses} onChange={(senses) => set({ senses })} />}>
+              <Editable value={m.senses} onChange={(senses) => set({ senses })} />
+            </Line>
+            <Line
+              label="Languages"
+              picker={<PropPicker kind="languages" monster={m} value={m.languages} onChange={(v) => set({ languages: v.trim() || '—' })} />}
+            >
+              <Editable value={m.languages} onChange={(languages) => set({ languages })} />
+            </Line>
             <div className="sb-line sb-cr-line">
               <span>
                 <span className="sb-label">Challenge</span>{' '}

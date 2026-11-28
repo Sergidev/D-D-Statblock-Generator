@@ -25,6 +25,7 @@ Text shortcuts, computed live from the monster:
 | `[STR]` … `[CHA]` | ability modifier, e.g. `+2` |
 | `[3D6]` | `10 (3d6)` |
 | `[STR ATK]` | attack bonus (modifier + proficiency) |
+| `[DEX EXP]` | bonus with expertise (modifier + 2 × proficiency) |
 | `[DEX 2D8]` | damage with that ability, e.g. `11 (2d8 + 2)` |
 | `[WIS SAVE]` | save DC (8 + proficiency + modifier) |
 | `[3D6 + 1]`, `[STR ATK - 2]`, `[WIS SAVE + 3]` | any of the above plus or minus a number |

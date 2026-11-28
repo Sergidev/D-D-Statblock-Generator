@@ -4,6 +4,7 @@
 //   [3D6]            "10 (3d6)"
 //   [STR ATK]        attack bonus with that ability (modifier + proficiency)
 //   [DEX 2D8]        damage roll with that ability, e.g. "11 (2d8 + 2)"
+//   [DEX EXP]        bonus with expertise (modifier + twice proficiency)
 //   [WIS SAVE]       save DC against that ability (8 + proficiency + modifier)
 // Any of the numeric ones accept a trailing modifier: [3D6 + 1], [STR ATK - 2], [WIS SAVE + 3].
 import { createContext, useContext } from 'react'
@@ -24,7 +25,7 @@ export function monName(m: Pick<Monster, 'name' | 'shortName' | 'properName'>) {
   return m.properName ? base : `the ${base.toLowerCase()}`
 }
 
-const TOKEN = /\[\s*(MON|STR|DEX|CON|INT|WIS|CHA|\d+\s*D\s*\d+)(?:\s+(ATK|SAVE|\d+\s*D\s*\d+))?\s*(?:([+-])\s*(\d+))?\s*\]/gi
+const TOKEN = /\[\s*(MON|STR|DEX|CON|INT|WIS|CHA|\d+\s*D\s*\d+)(?:\s+(ATK|EXP|SAVE|\d+\s*D\s*\d+))?\s*(?:([+-])\s*(\d+))?\s*\]/gi
 
 export function renderTemplate(text: string, m: Monster): string {
   if (!text.includes('[')) return text
@@ -49,6 +50,7 @@ export function renderTemplate(text: string, m: Monster): string {
     const abil = mod(m.abilities[head.toLowerCase() as AbilityKey] ?? 10)
     if (!tail) return signed(abil + extra)
     if (tail === 'ATK') return signed(abil + prof + extra)
+    if (tail === 'EXP') return signed(abil + 2 * prof + extra)
     if (tail === 'SAVE') return String(8 + prof + abil + extra)
     const d = /^(\d+)D(\d+)$/.exec(tail)
     if (d) return dice(Number(d[1]), Number(d[2]), abil + extra)
