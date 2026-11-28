@@ -17,6 +17,20 @@ A WYSIWYG editor for 5e-compatible monster stat blocks. Instead of filling in a 
 
 Text markup inside descriptions: `*italic*`, `**bold**`. Attack phrases like *Melee Weapon Attack:* and *Hit:* are italicized automatically.
 
+Text shortcuts, computed live from the monster:
+
+| Shortcut | Result |
+| --- | --- |
+| `[MON]` | the monster's name ("the rat"; set a short name or mark it as a proper name in the left panel) |
+| `[STR]` … `[CHA]` | ability modifier, e.g. `+2` |
+| `[3D6]` | `10 (3d6)` |
+| `[STR ATK]` | attack bonus (modifier + proficiency) |
+| `[DEX 2D8]` | damage with that ability, e.g. `11 (2d8 + 2)` |
+| `[WIS SAVE]` | save DC (8 + proficiency + modifier) |
+| `[3D6 + 1]`, `[STR ATK - 2]`, `[WIS SAVE + 3]` | any of the above plus or minus a number |
+
+CR and XP: the official table up to CR 30, then +20,000 XP per CR up to CR 99.
+
 ## Development
 
 ```bash

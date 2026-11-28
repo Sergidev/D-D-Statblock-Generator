@@ -27,7 +27,14 @@ export const crToNumber = (cr: string) => {
   return Number(c) || 0
 }
 
-export const xpFor = (cr: string) => XP[cr.trim()]
+/** Official table up to CR 30; beyond that the last step (+20,000 XP per CR) continues up to CR 99. */
+export const xpFor = (cr: string): number | undefined => {
+  const c = cr.trim()
+  if (XP[c] !== undefined) return XP[c]
+  const n = Number(c)
+  if (Number.isInteger(n) && n > 30 && n <= 99) return XP['30'] + (n - 30) * 20000
+  return undefined
+}
 export const profBonus = (cr: string) => Math.max(2, Math.floor((Math.max(crToNumber(cr), 1) - 1) / 4) + 2)
 
 export const challengeText = (cr: string) => {

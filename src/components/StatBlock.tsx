@@ -6,6 +6,7 @@ import { Editable } from './Editable'
 import { challengeText, fmtMod, isBulleted, newEntry, profBonus, uid } from '../lib/util'
 import { fontCss, BODY_FONTS, HEADING_FONTS } from '../fonts'
 import { useT } from '../i18n'
+import { renderTemplate, TemplateContext } from '../lib/template'
 
 const PROP_LABELS: Record<OptionalProp, string> = {
   saves: 'Saving Throws',
@@ -108,6 +109,7 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
   })
 
   return (
+    <TemplateContext.Provider value={(text: string) => renderTemplate(text, m)}>
     <div className={`sb bg-${f.background}`} style={style} ref={ref}>
         {f.bars && <div className="sb-bar" />}
         <div className={`sb-body cols-${f.columns}`} ref={bodyRef}>
@@ -186,6 +188,7 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
         </div>
       {f.bars && <div className="sb-bar" />}
     </div>
+    </TemplateContext.Provider>
   )
 })
 

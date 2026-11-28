@@ -10,7 +10,8 @@ import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } 
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
-import { downloadBlob, downloadDataUrl, ensureSection, fillName, newEntry, slug, withIds } from './lib/util'
+import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
+import { generalizeMonster, toShortcut } from './lib/template'
 import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
 import { DICTS, I18nContext } from './i18n'
@@ -65,7 +66,7 @@ function uniqueName(name: string, existing: string[]) {
 
 export default function App() {
   const [saved] = useState(loadSaved)
-  const history = useHistory<Monster>(() => saved?.monster ?? starterMonster())
+  const history = useHistory<Monster>(() => saved?.monster ?? generalizeMonster(starterMonster()))
   const monster = history.value
   const [format, setFormat] = useState<FormatOptions>(saved?.format ?? DEFAULT_FORMAT)
   const [token, setToken] = useState<TokenSettings>(saved?.token ?? DEFAULT_TOKEN)
@@ -124,13 +125,13 @@ export default function App() {
   }
 
   const applyPreset = (raw: RawMonster | null) => {
-    const m = raw ? buildMonster(raw) : blankMonster()
+    const m = raw ? generalizeMonster(buildMonster(raw)) : blankMonster()
     history.set(m)
     flash(t.loadedPreset.replace('{name}', m.name))
   }
 
   const insert = (kind: LibKind, entry: LibEntry) => {
-    const fill = (s = '') => fillName(s, monster.name)
+    const fill = toShortcut
     const [m, sid] = ensureSection(monster, kind, kind === 'legendary' ? { intro: fill(SECTION_TEMPLATES.legendary?.intro) } : {})
     history.set({
       ...m,
@@ -148,7 +149,7 @@ export default function App() {
       return
     }
     const tpl = SECTION_TEMPLATES[kind]
-    const fill = (s = '') => fillName(s, monster.name)
+    const fill = toShortcut
     const [m, sid] = ensureSection(monster, kind, { intro: fill(tpl?.intro), outro: fill(tpl?.outro) })
     history.set({
       ...m,
@@ -252,10 +253,15 @@ export default function App() {
               onPreset={applyPreset}
               onInsert={insert}
               onToggleSection={toggleSection}
+              shortName={monster.shortName ?? ''}
+              properName={!!monster.properName}
+              onRename={(patch) => history.set({ ...monster, ...patch })}
             />
           </aside>
           <section className="center">
-            <p className="hint center-hint">{t.editHint}</p>
+            <p className="hint center-hint">
+              Click any text to edit it. Enter saves, Esc cancels; in descriptions Enter adds a line break and Ctrl+Enter saves. Use <em>*italic*</em> and <strong>**bold**</strong>.
+            </p>
             <div className="canvas">
               <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} />
             </div>
