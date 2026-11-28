@@ -1,0 +1,87 @@
+export type AbilityKey = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'
+export const ABILITY_KEYS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
+
+export interface Entry {
+  id: string
+  name: string
+  text: string
+}
+
+export type SectionKind =
+  | 'traits'
+  | 'actions'
+  | 'bonus'
+  | 'reactions'
+  | 'legendary'
+  | 'mythic'
+  | 'lair'
+  | 'regional'
+
+export interface Section {
+  id: string
+  kind: SectionKind
+  title: string
+  intro: string
+  entries: Entry[]
+  outro: string
+}
+
+export type OptionalProp =
+  | 'saves'
+  | 'skills'
+  | 'vulnerabilities'
+  | 'resistances'
+  | 'immunities'
+  | 'conditionImmunities'
+  | 'gear'
+
+export interface Monster {
+  name: string
+  meta: string // "Medium humanoid (goblinoid), neutral evil"
+  ac: string
+  hp: string
+  speed: string
+  abilities: Record<AbilityKey, number>
+  props: Partial<Record<OptionalProp, string>>
+  senses: string
+  languages: string
+  cr: string
+  image?: string // data URL (token)
+  sections: Section[]
+}
+
+export interface FormatOptions {
+  columns: 1 | 2
+  theme: string
+  accent: string
+  text: string
+  bar: string
+  background: 'parchment' | 'plain' | 'dark' | 'none'
+  headingFont: string
+  bodyFont: string
+  fontSize: number
+  width: number
+  bars: boolean
+  shadow: boolean
+  showImage: boolean
+  imageSize: number
+  showProfBonus: boolean
+}
+
+export interface SaveFile {
+  app: 'statforge'
+  version: 1
+  monster: Monster
+  format: FormatOptions
+}
+
+export const SECTION_ORDER: SectionKind[] = [
+  'traits',
+  'actions',
+  'bonus',
+  'reactions',
+  'legendary',
+  'mythic',
+  'lair',
+  'regional',
+]
