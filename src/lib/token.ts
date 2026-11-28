@@ -203,7 +203,7 @@ function mottle(): HTMLCanvasElement {
   const N = 512
   out.width = out.height = N
   const o = out.getContext('2d')!
-  for (const [cells, alpha] of [[6, 0.75], [18, 0.45], [48, 0.25]] as const) {
+  for (const [cells, alpha] of [[6, 0.75], [18, 0.5], [48, 0.35], [110, 0.25]] as const) {
     const small = document.createElement('canvas')
     small.width = small.height = cells
     const sc = small.getContext('2d')!
@@ -257,9 +257,9 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   glow.addColorStop(1, 'rgba(0,0,0,0.18)')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, size, size)
-  // subtle worn patina, like hammered or aged metal
+  // worn patina, like hammered or aged metal
   ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = 0.5
+  ctx.globalAlpha = 0.85
   ctx.drawImage(mottle(), 0, 0, size, size)
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
@@ -271,14 +271,15 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   lit.addColorStop(0, raised ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.4)')
   lit.addColorStop(0.55, 'rgba(255,255,255,0)')
   lit.addColorStop(1, raised ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.35)')
-  shapePath(ctx, s.shape, c, c, r1)
+  // kept just inside the edge so the highlight never bleeds past the outline
+  shapePath(ctx, s.shape, c, c, r1 - w * 0.12)
   ctx.strokeStyle = lit
   ctx.stroke()
   const shaded = ctx.createLinearGradient(0, 0, size, size)
   shaded.addColorStop(0, raised ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)')
   shaded.addColorStop(0.5, 'rgba(0,0,0,0)')
   shaded.addColorStop(1, raised ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)')
-  shapePath(ctx, s.shape, c, c, r2)
+  shapePath(ctx, s.shape, c, c, r2 + w * 0.12)
   ctx.strokeStyle = shaded
   ctx.stroke()
   // a thin, soft specular line along the middle of the band
@@ -294,13 +295,13 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   ctx.stroke()
   ctx.filter = 'none'
   ctx.restore()
-  // soft outline
+  // dark outline centred on both edges, so it also covers the anti-aliased seam of the clip
   ctx.save()
-  ctx.lineWidth = Math.max(0.8, size * 0.003)
-  ctx.strokeStyle = 'rgba(10,5,2,0.8)'
-  shapePath(ctx, s.shape, c, c, r1 - ctx.lineWidth / 2)
+  ctx.lineWidth = Math.max(1.5, size * 0.0065)
+  ctx.strokeStyle = 'rgba(8,4,2,0.95)'
+  shapePath(ctx, s.shape, c, c, r1)
   ctx.stroke()
-  shapePath(ctx, s.shape, c, c, r2 + ctx.lineWidth / 2)
+  shapePath(ctx, s.shape, c, c, r2)
   ctx.stroke()
   ctx.restore()
 }
