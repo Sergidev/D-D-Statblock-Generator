@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MATERIALS, materialCss, materialStops, renderToken, type BorderStyle, type TintMode, type TokenSettings, type TokenShape } from '../lib/token'
-import { downloadBlob, slug } from '../lib/util'
+import { FRAMES, loadFrames, MATERIALS, materialCss, materialStops, renderToken, type BorderStyle, type TintMode, type TokenSettings, type TokenShape } from '../lib/token'
 import type { FormatOptions } from '../types'
 import { useT } from '../i18n'
 
 interface Props {
-  name: string
   settings: TokenSettings
   onSettings: (s: TokenSettings) => void
   source: string | null
@@ -16,7 +14,8 @@ interface Props {
 }
 
 const PREVIEW = 480
-const BORDERS: BorderStyle[] = ['none', 'plain', 'groove', 'studded', 'runic', 'notched', 'spiked']
+const BORDERS: BorderStyle[] = ['none', 'plain', 'groove', 'studded', 'runic', 'notched', 'spiked', ...FRAMES.map((f) => f.id)]
+const frameLabel = (b: BorderStyle) => FRAMES.find((f) => f.id === b)?.label
 
 /** Downscale big uploads so saved JSON stays reasonable. */
 function fileToDataUrl(file: File): Promise<string> {
@@ -42,13 +41,16 @@ function fileToDataUrl(file: File): Promise<string> {
   })
 }
 
-export function TokenPanel({ name, settings: s, onSettings, source, onSource, onRender, format, onFormat }: Props) {
+export function TokenPanel({ settings: s, onSettings, source, onSource, onRender, format, onFormat }: Props) {
   const t = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [loaded, setLoaded] = useState<{ src: string; img: HTMLImageElement } | null>(null)
   const img = source && loaded?.src === source ? loaded.img : null
-  const [size, setSize] = useState(512)
+  const [framesLoaded, setFramesLoaded] = useState(false)
+  useEffect(() => {
+    loadFrames().then(() => setFramesLoaded(true))
+  }, [])
   const [dragOver, setDragOver] = useState(false)
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const set = (patch: Partial<TokenSettings>) => onSettings({ ...s, ...patch })
@@ -72,7 +74,7 @@ export function TokenPanel({ name, settings: s, onSettings, source, onSource, on
       onRender(c.toDataURL('image/png'))
     }, 120)
     return () => clearTimeout(id)
-  }, [img, s, onRender])
+  }, [img, s, onRender, framesLoaded])
 
   const loadFile = useCallback(
     async (file: File | null | undefined) => {
@@ -114,14 +116,18 @@ export function TokenPanel({ name, settings: s, onSettings, source, onSource, on
     return () => el.removeEventListener('wheel', onWheel)
   }, [img, onSettings])
 
-  const download = () => {
-    const c = document.createElement('canvas')
-    renderToken(c, size, img, s)
-    c.toBlob((b) => b && downloadBlob(b, `${slug(name)}-token.png`), 'image/png')
-  }
-
   return (
     <div className="token-panel">
+      <button className={`toggle big ${format.showImage ? 'on' : ''}`} role="switch" aria-checked={format.showImage} onClick={() => onFormat({ showImage: !format.showImage })}>
+        <span className="switch" aria-hidden />
+        {t.showImage}
+      </button>
+      {format.showImage && img && (
+        <label className="field">
+          <span>{t.imageSize}: {format.imageSize}px</span>
+          <input type="range" min={40} max={200} step={2} value={format.imageSize} onChange={(e) => onFormat({ imageSize: Number(e.target.value) })} />
+        </label>
+      )}
       <div
         className={`token-drop ${dragOver ? 'over' : ''} ${img ? 'has-img' : ''}`}
         onDragOver={(e) => {
@@ -182,7 +188,7 @@ export function TokenPanel({ name, settings: s, onSettings, source, onSource, on
         </div>
       </div>
 
-      <div className="field">
+      {!s.border.startsWith('frame:') && <div className="field">
         <span>{t.material}</span>
         <div className="materials">
           {MATERIALS.map((m) => (
@@ -192,20 +198,22 @@ export function TokenPanel({ name, settings: s, onSettings, source, onSource, on
             <input type="color" value={s.borderColor} onChange={(e) => set({ borderColor: e.target.value, material: 'custom' })} />
           </label>
         </div>
-      </div>
+      </div>}
 
       <div className="field">
         <span>{t.border}</span>
         <div className="border-grid">
           {BORDERS.map((b) => (
-            <BorderThumb key={b} border={b} settings={s} active={s.border === b} label={t[`border_${b}`]} onClick={() => set({ border: b })} />
+            <BorderThumb key={b} border={b} settings={s} ready={framesLoaded} active={s.border === b} label={frameLabel(b) ?? t[`border_${b as Exclude<BorderStyle, `frame:${string}`>}`]} onClick={() => set({ border: b })} />
           ))}
         </div>
       </div>
-      <label className="field">
-        <span>{t.borderWidth}: {s.borderWidth}%</span>
-        <input type="range" min={3} max={18} step={0.5} value={s.borderWidth} onChange={(e) => set({ borderWidth: Number(e.target.value) })} />
-      </label>
+      {!s.border.startsWith('frame:') && s.border !== 'none' && (
+        <label className="field">
+          <span>{t.borderWidth}: {s.borderWidth}%</span>
+          <input type="range" min={2} max={12} step={0.5} value={s.borderWidth} onChange={(e) => set({ borderWidth: Number(e.target.value) })} />
+        </label>
+      )}
 
       <div className="field-row">
         <label className="field color"><span>{t.tint}</span><input type="color" value={s.tint} onChange={(e) => set({ tint: e.target.value, tintStrength: s.tintStrength || 0.4 })} /></label>
@@ -226,33 +234,17 @@ export function TokenPanel({ name, settings: s, onSettings, source, onSource, on
       )}
       <label className="check"><input type="checkbox" checked={s.transparentBg} onChange={(e) => set({ transparentBg: e.target.checked })} /> {t.transparentBg}</label>
 
-      <label className="check"><input type="checkbox" checked={format.showImage} onChange={(e) => onFormat({ showImage: e.target.checked })} /> {t.showImage}</label>
-      {format.showImage && (
-        <label className="field">
-          <span>{t.imageSize}: {format.imageSize}px</span>
-          <input type="range" min={40} max={200} step={2} value={format.imageSize} onChange={(e) => onFormat({ imageSize: Number(e.target.value) })} />
-        </label>
-      )}
-
-      <div className="download-row">
-        <div className="seg">
-          {[256, 512, 1024].map((n) => (
-            <button key={n} className={size === n ? 'on' : ''} onClick={() => setSize(n)}>{n}px</button>
-          ))}
-        </div>
-        <button className="btn primary" onClick={download} disabled={!img}>{t.downloadToken}</button>
-      </div>
     </div>
   )
 }
 
-function BorderThumb({ border, settings, active, label, onClick }: { border: BorderStyle; settings: TokenSettings; active: boolean; label: string; onClick: () => void }) {
+function BorderThumb({ border, settings, ready, active, label, onClick }: { border: BorderStyle; settings: TokenSettings; ready: boolean; active: boolean; label: string; onClick: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { shape, material, borderColor } = settings
   useEffect(() => {
     if (ref.current)
-      renderToken(ref.current, 112, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: 13 })
-  }, [border, shape, material, borderColor]) // eslint-disable-line react-hooks/exhaustive-deps
+      renderToken(ref.current, 128, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: Math.max(settings.borderWidth, 7) })
+  }, [border, shape, material, borderColor, ready, settings.borderWidth]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <button className={`border-thumb ${active ? 'on' : ''}`} onClick={onClick} title={label}>
       <canvas ref={ref} />

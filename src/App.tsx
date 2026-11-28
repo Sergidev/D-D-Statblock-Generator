@@ -11,9 +11,9 @@ import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Libr
 import { DEFAULT_FORMAT } from './themes'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, fillName, newEntry, slug, withIds } from './lib/util'
-import { DEFAULT_TOKEN, type TokenSettings } from './lib/token'
+import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
-import { DICTS, I18nContext, type Lang } from './i18n'
+import { DICTS, I18nContext } from './i18n'
 
 const STORAGE_KEY = 'statforge:v1'
 const BG_FILL: Record<FormatOptions['background'], string> = {
@@ -51,16 +51,6 @@ function loadSaved(): Saved | null {
   }
 }
 
-function initialLang(): Lang {
-  try {
-    const l = localStorage.getItem('statforge:lang')
-    if (l === 'es' || l === 'en') return l
-  } catch {
-    /* ignore */
-  }
-  return navigator.language?.startsWith('es') ? 'es' : 'en'
-}
-
 /** "Melee Attack" -> "Melee Attack 2" when the section already has one. */
 function uniqueName(name: string, existing: string[]) {
   if (!name || !existing.includes(name)) return name
@@ -83,12 +73,10 @@ export default function App() {
   const [tokenImage, setTokenImage] = useState<string | null>(null)
   const [presets, setPresets] = useState<RawMonster[] | null>(null)
   const [library, setLibrary] = useState<Library | null>(null)
-  const [clean, setClean] = useState(false)
   const [scale, setScale] = useState(2)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
-  const [lang, setLang] = useState<Lang>(initialLang)
-  const t = DICTS[lang]
+  const t = DICTS.en
   const blockRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -112,15 +100,6 @@ export default function App() {
       }
     }
   }, [monster, format, token, source])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('statforge:lang', lang)
-    } catch {
-      /* ignore */
-    }
-    document.documentElement.lang = lang
-  }, [lang])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -228,6 +207,15 @@ export default function App() {
     }
   }
 
+  const downloadToken = async () => {
+    if (!source) {
+      flash(t.noTokenYet)
+      return
+    }
+    const blob = await renderTokenBlob(source, token, 1024)
+    if (blob) downloadBlob(blob, `${slug(monster.name)}-token.png`)
+  }
+
   const onTokenRender = useCallback((url: string | null) => setTokenImage(url), [])
 
   return (
@@ -243,20 +231,14 @@ export default function App() {
             <span>Statforge</span>
           </div>
           <div className="toolbar">
-            <button className="btn ghost" onClick={history.undo} disabled={!history.canUndo} title="Ctrl+Z">↶ {t.undo}</button>
-            <button className="btn ghost" onClick={history.redo} disabled={!history.canRedo} title="Ctrl+Shift+Z">↷ {t.redo}</button>
-            <label className="check inline"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> {t.preview}</label>
             <span className="grow" />
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
             <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
             <button className="btn primary" onClick={exportImage} disabled={busy}>
               {busy ? t.exporting : `${t.downloadImage} (${format.exportType.toUpperCase()})`}
             </button>
+            <button className="btn primary" onClick={downloadToken}>{t.downloadToken} (PNG)</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { loadJson(e.target.files?.[0]); e.target.value = '' }} />
-          </div>
-          <div className="lang">
-            <button className={lang === 'es' ? 'on' : ''} onClick={() => setLang('es')}>ES</button>
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
           </div>
         </header>
 
@@ -273,16 +255,15 @@ export default function App() {
             />
           </aside>
           <section className="center">
-            {!clean && <p className="hint center-hint">{t.editHint}</p>}
+            <p className="hint center-hint">{t.editHint}</p>
             <div className="canvas">
-              <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} clean={clean} />
+              <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} />
             </div>
           </section>
           <aside className="side right">
             <details open className="panel-section">
               <summary>{t.tokenTitle}</summary>
               <TokenPanel
-                name={monster.name}
                 settings={token}
                 onSettings={setToken}
                 source={source}

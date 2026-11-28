@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { AbilityKey, Entry, FormatOptions, Monster, OptionalProp, Section } from '../types'
 import { ABILITY_KEYS } from '../types'
@@ -23,7 +23,6 @@ interface Props {
   image: string | null
   format: FormatOptions
   onChange: (m: Monster) => void
-  clean: boolean
 }
 
 const Rule = () => (
@@ -44,7 +43,7 @@ function Controls({ children }: { children: ReactNode }) {
   return <span className="sb-controls no-export">{children}</span>
 }
 
-export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, image, format: f, onChange, clean }, ref) {
+export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, image, format: f, onChange }, ref) {
   const t = useT()
   const set = (patch: Partial<Monster>) => onChange({ ...m, ...patch })
   const setAbility = (k: AbilityKey, v: string) => {
@@ -84,10 +83,34 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
 
   const missingProps = PROP_ORDER.filter((k) => m.props[k] === undefined)
 
+  // In two-column layout, hide a separator rule that lands at the very top of the second column.
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const body = bodyRef.current
+    if (!body) return
+    const fix = () => {
+      const rules = Array.from(body.querySelectorAll(':scope > .sb-rule'))
+      rules.forEach((r) => r.classList.remove('col-start'))
+      if (f.columns !== 2) return
+      const box = body.getBoundingClientRect()
+      const top = box.top + parseFloat(getComputedStyle(body).paddingTop)
+      const mid = box.left + box.width / 2
+      const first = rules.find((r) => {
+        const rr = r.getBoundingClientRect()
+        return rr.left > mid - 4 && rr.top - top < 14
+      })
+      first?.classList.add('col-start')
+    }
+    fix()
+    const ro = new ResizeObserver(fix)
+    ro.observe(body)
+    return () => ro.disconnect()
+  })
+
   return (
-    <div className={`sb bg-${f.background} ${clean ? 'clean' : ''}`} style={style} ref={ref}>
+    <div className={`sb bg-${f.background}`} style={style} ref={ref}>
         {f.bars && <div className="sb-bar" />}
-        <div className={`sb-body cols-${f.columns}`}>
+        <div className={`sb-body cols-${f.columns}`} ref={bodyRef}>
           <div className="sb-block sb-head">
             {f.showImage && image && (
               <div className="sb-image" style={{ width: f.imageSize, height: f.imageSize }}>
