@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TOGGLE_SECTIONS, type LibEntry, type LibKind, type Library } from '../data/library'
 import type { RawMonster } from '../data/srd'
 import type { SectionKind } from '../types'
@@ -23,6 +23,21 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
   const [pq, setPq] = useState('')
   const [lq, setLq] = useState('')
   const [kind, setKind] = useState<LibKind>('traits')
+  const [open, setOpen] = useState(false)
+  const dropRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!dropRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', close)
+    return () => window.removeEventListener('mousedown', close)
+  }, [open])
+  const pick = (m: RawMonster | null) => {
+    onPreset(m)
+    setOpen(false)
+    setPq('')
+  }
 
   const filteredPresets = useMemo(() => {
     if (!presets) return []
@@ -36,21 +51,31 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
   return (
     <div className="panel">
       <h2>{t.presets}</h2>
-      <input className="search" placeholder={t.searchMonsters} value={pq} onChange={(e) => setPq(e.target.value)} />
-      <div className="list presets-list">
-        {!pq && (
-          <button className="row" onClick={() => onPreset(null)}>
-            <span className="row-name">{t.blank}</span>
-          </button>
+      <div className={`dropdown ${open ? 'open' : ''}`} ref={dropRef}>
+        <button className="dropdown-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="row-name">{presets?.some((m) => m.name === currentName) ? currentName : t.choosePreset}</span>
+          <span className="caret" aria-hidden>▾</span>
+        </button>
+        {open && (
+          <div className="dropdown-panel">
+            <input className="search" autoFocus placeholder={t.searchMonsters} value={pq} onChange={(e) => setPq(e.target.value)} />
+            <div className="list presets-list">
+              {!pq && (
+                <button className="row" onClick={() => pick(null)}>
+                  <span className="row-name">{t.blank}</span>
+                </button>
+              )}
+              {!presets && <div className="row muted">{t.loading}</div>}
+              {filteredPresets.map((m) => (
+                <button key={m.name} className={`row ${m.name === currentName ? 'current' : ''}`} onClick={() => pick(m)} title={m.meta}>
+                  <span className="row-name">{m.name}</span>
+                  <span className="row-meta">CR {m.cr}</span>
+                </button>
+              ))}
+              {presets && pq && filteredPresets.length === 0 && <div className="row muted">{t.noResults}</div>}
+            </div>
+          </div>
         )}
-        {!presets && <div className="row muted">{t.loading}</div>}
-        {filteredPresets.map((m) => (
-          <button key={m.name} className={`row ${m.name === currentName ? 'current' : ''}`} onClick={() => onPreset(m)} title={m.meta}>
-            <span className="row-name">{m.name}</span>
-            <span className="row-meta">CR {m.cr}</span>
-          </button>
-        ))}
-        {presets && pq && filteredPresets.length === 0 && <div className="row muted">{t.noResults}</div>}
       </div>
       <p className="hint small">{t.presetsHint}</p>
 
@@ -91,7 +116,6 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
                   <button key={e.name} className="row" title={e.text.replace(/\{the\}/gi, 'the creature')} onClick={() => onInsert(k, e)}>
                     <span className="row-plus" aria-hidden>+</span>
                     <span className="row-name">{e.name}</span>
-                    {e.from && <span className="row-meta">{e.from}</span>}
                   </button>
                 ))}
               </div>

@@ -50,6 +50,7 @@
 .sb-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .sb-image .sb-controls { top: 0; right: 0; }
 
+.sb-rule.col-start { display: none; }
 .sb-rule { display: block; width: 100%; height: 5px; margin: 6px 0; fill: var(--sb-accent); break-inside: avoid; break-after: avoid; }
 .sb-line { color: var(--sb-accent); margin: 2px 0; }
 .sb-line .sf-edit { color: var(--sb-text); }

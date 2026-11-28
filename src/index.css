@@ -27,14 +27,6 @@ button, input, select { font: inherit; color: inherit; }
   position: sticky; top: 0; z-index: 20;
 }
 .brand { display: flex; align-items: center; gap: 8px; font: 700 20px 'Cinzel', serif; letter-spacing: .04em; }
-.lang button {
-  background: transparent; border: 1px solid transparent; color: #d9cbb0;
-  padding: 6px 14px; border-radius: 6px; cursor: pointer;
-}
-.lang button:hover:not(.on) { color: #fff; }
-.lang { display: flex; gap: 2px; }
-.lang button { padding: 4px 8px; font-size: 12px; }
-.lang button.on { color: #fff; border-color: #6a5440; }
 
 .workspace {
   flex: 1; display: grid; grid-template-columns: 290px minmax(0, 1fr) 320px; gap: 0;
@@ -122,6 +114,19 @@ button, input, select { font: inherit; color: inherit; }
 .tabs-seg { margin: 6px 0 0; }
 .tabs-seg button { font-size: 12px; padding: 5px 2px; }
 
+/* preset dropdown */
+.dropdown { position: relative; }
+.dropdown-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; text-align: left;
+  border: 1px solid var(--ui-border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px;
+}
+.dropdown-toggle:hover { border-color: #a99772; }
+.dropdown.open .dropdown-toggle { border-color: var(--ui-accent); }
+.caret { color: var(--ui-muted); transition: transform .15s; }
+.dropdown.open .caret { transform: rotate(180deg); }
+.dropdown-panel { margin-top: 6px; padding: 8px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-panel); box-shadow: 0 6px 18px rgba(60, 40, 20, .12); }
+.dropdown-panel .presets-list { max-height: 320px; margin-bottom: 0; }
+
 /* section toggles */
 .toggles { display: flex; flex-direction: column; gap: 2px; }
 .toggle {
@@ -134,6 +139,8 @@ button, input, select { font: inherit; color: inherit; }
 .toggle.on .switch { background: var(--ui-accent); }
 .toggle.on .switch::after { transform: translateX(13px); }
 .toggle.on { font-weight: 600; }
+.toggle.big { width: 100%; padding: 8px 6px; margin-bottom: 10px; background: #f1e7d2; font-size: 14px; }
+.toggle.big:hover { background: #ebdfc5; }
 
 /* right column: collapsible token + format */
 .panel-section { border-bottom: 1px solid var(--ui-border); padding: 4px 0 10px; }

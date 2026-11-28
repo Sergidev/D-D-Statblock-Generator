@@ -1,5 +1,7 @@
 export type TokenShape = 'circle' | 'square' | 'hex'
-export type BorderStyle = 'none' | 'plain' | 'groove' | 'studded' | 'runic' | 'notched' | 'spiked'
+export type BuiltinBorder = 'none' | 'plain' | 'groove' | 'studded' | 'runic' | 'notched' | 'spiked'
+/** A built-in style, or `frame:<name>` for an image dropped into src/assets/borders/. */
+export type BorderStyle = BuiltinBorder | `frame:${string}`
 export type TintMode = 'color' | 'multiply' | 'overlay'
 
 export interface TokenSettings {
@@ -28,7 +30,7 @@ export const DEFAULT_TOKEN: TokenSettings = {
   border: 'plain',
   material: 'ember',
   borderColor: '#2f7dd1',
-  borderWidth: 9,
+  borderWidth: 4.5,
   tint: '#7a1f12',
   tintStrength: 0,
   tintMode: 'color',
@@ -51,6 +53,59 @@ export const MATERIALS: { id: string; label: string; stops: string[] }[] = [
   { id: 'bone', label: 'Bone', stops: ['#fffef6', '#f1e7cf', '#c9b68e', '#fbf3df', '#8a7550', '#3b2f1b'] },
   { id: 'obsidian', label: 'Obsidian', stops: ['#a7a1bd', '#4a445c', '#1b1822', '#6d6788', '#0c0a10', '#000000'] },
 ]
+
+// ---- Custom image borders --------------------------------------------------
+// Drop square PNG/WebP frames with a transparent centre into src/assets/borders/.
+// They are picked up automatically at build time. Add "_inner-NN" to the file name
+// to set how far the portrait reaches (NN % of the token radius, default 88).
+const frameUrls = import.meta.glob('../assets/borders/*.{png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+
+export interface FrameInfo {
+  id: `frame:${string}`
+  label: string
+  url: string
+  inner: number
+}
+
+export const FRAMES: FrameInfo[] = Object.entries(frameUrls)
+  .map(([path, url]) => {
+    const file = path.split('/').pop()!.replace(/\.(png|webp)$/i, '')
+    const m = /_inner-(\d{1,3})/i.exec(file)
+    const name = file.replace(/_inner-\d{1,3}/i, '')
+    const label = name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    return { id: `frame:${name}` as const, label, url, inner: m ? Math.min(100, Number(m[1])) / 100 : 0.88 }
+  })
+  .sort((a, b) => a.label.localeCompare(b.label))
+
+const frameCache = new Map<string, HTMLImageElement>()
+let framesReady: Promise<void> | null = null
+/** Load every custom frame once; resolves when all are decoded (failures are skipped). */
+export function loadFrames(): Promise<void> {
+  framesReady ??= Promise.all(
+    FRAMES.map(
+      (f) =>
+        new Promise<void>((resolve) => {
+          const im = new Image()
+          im.onload = () => {
+            frameCache.set(f.id, im)
+            resolve()
+          }
+          im.onerror = () => resolve()
+          im.src = f.url
+        }),
+    ),
+  ).then(() => undefined)
+  return framesReady
+}
+
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const im = new Image()
+    im.onload = () => resolve(im)
+    im.onerror = reject
+    im.src = src
+  })
+}
 
 const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)))
 function rgb(hex: string) {
@@ -134,83 +189,69 @@ function pointsOn(shape: TokenShape, cx: number, cy: number, r: number, n: numbe
   })
 }
 
-let noiseTile: HTMLCanvasElement | null = null
-function noise() {
-  if (noiseTile) return noiseTile
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const ctx = c.getContext('2d')!
-  const img = ctx.createImageData(128, 128)
-  let seed = 1337
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = rnd() * 255
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
-    img.data[i + 3] = 255
-  }
-  ctx.putImageData(img, 0, 0)
-  noiseTile = c
-  return c
-}
-
 function diagGradient(ctx: CanvasRenderingContext2D, size: number, stops: string[]) {
   const g = ctx.createLinearGradient(size * 0.1, 0, size * 0.9, size)
   stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c))
   return g
 }
 
-/** A beveled, gradient-filled metal band between radii r1 (outer) and r2 (inner). */
+/** A softly shaded, gradient-filled band between radii r1 (outer) and r2 (inner). */
 function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1: number, r2: number, stops: string[], raised = true) {
   const c = size / 2
   const w = r1 - r2
   ctx.save()
   ringPath(ctx, s.shape, c, c, r1, r2)
   ctx.clip('evenodd')
-  // base gradient
+  // base: smooth diagonal metal gradient
   ctx.fillStyle = diagGradient(ctx, size, stops)
   ctx.fillRect(0, 0, size, size)
-  // metallic sheen
-  const sheen = ctx.createConicGradient(-Math.PI / 4, c, c)
-  ;[
-    [0, 'rgba(255,255,255,0.55)'], [0.12, 'rgba(255,255,255,0)'], [0.3, 'rgba(0,0,0,0.25)'],
-    [0.45, 'rgba(255,255,255,0.3)'], [0.6, 'rgba(0,0,0,0.3)'], [0.78, 'rgba(255,255,255,0.15)'],
-    [0.9, 'rgba(0,0,0,0.2)'], [1, 'rgba(255,255,255,0.55)'],
-  ].forEach(([o, col]) => sheen.addColorStop(o as number, col as string))
-  ctx.globalCompositeOperation = 'soft-light'
-  ctx.fillStyle = sheen
+  // broad, very soft light from the top-left
+  const glow = ctx.createRadialGradient(c - r1 * 0.55, c - r1 * 0.65, 0, c - r1 * 0.55, c - r1 * 0.65, r1 * 1.4)
+  glow.addColorStop(0, 'rgba(255,255,255,0.45)')
+  glow.addColorStop(0.45, 'rgba(255,255,255,0.08)')
+  glow.addColorStop(1, 'rgba(0,0,0,0.18)')
+  ctx.fillStyle = glow
   ctx.fillRect(0, 0, size, size)
-  // grain
-  ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = 0.18
-  ctx.fillStyle = ctx.createPattern(noise(), 'repeat')!
-  ctx.fillRect(0, 0, size, size)
-  ctx.globalAlpha = 1
-  ctx.globalCompositeOperation = 'source-over'
-  // bevel: light from top-left on the outer slope, reversed on the inner slope
-  const lw = Math.max(1, w * 0.22)
-  const light = ctx.createLinearGradient(0, 0, size, size)
-  light.addColorStop(0, raised ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.55)')
-  light.addColorStop(0.5, 'rgba(255,255,255,0)')
-  light.addColorStop(1, raised ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.45)')
-  const dark = ctx.createLinearGradient(0, 0, size, size)
-  dark.addColorStop(0, raised ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.5)')
-  dark.addColorStop(0.5, 'rgba(0,0,0,0)')
-  dark.addColorStop(1, raised ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)')
-  ctx.lineWidth = lw
-  shapePath(ctx, s.shape, c, c, r1 - lw / 2)
-  ctx.strokeStyle = light
+  // blurred bevel: highlight on one lip, shade on the other
+  const blur = Math.max(0.6, w * 0.18)
+  ctx.filter = `blur(${blur}px)`
+  ctx.lineWidth = Math.max(1, w * 0.35)
+  const lit = ctx.createLinearGradient(0, 0, size, size)
+  lit.addColorStop(0, raised ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.4)')
+  lit.addColorStop(0.55, 'rgba(255,255,255,0)')
+  lit.addColorStop(1, raised ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.35)')
+  shapePath(ctx, s.shape, c, c, r1)
+  ctx.strokeStyle = lit
   ctx.stroke()
-  shapePath(ctx, s.shape, c, c, r2 + lw / 2)
-  ctx.strokeStyle = dark
+  const shaded = ctx.createLinearGradient(0, 0, size, size)
+  shaded.addColorStop(0, raised ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)')
+  shaded.addColorStop(0.5, 'rgba(0,0,0,0)')
+  shaded.addColorStop(1, raised ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)')
+  shapePath(ctx, s.shape, c, c, r2)
+  ctx.strokeStyle = shaded
   ctx.stroke()
+  // a thin, soft specular line along the middle of the band
+  ctx.filter = `blur(${blur * 0.8}px)`
+  ctx.lineWidth = Math.max(0.6, w * 0.08)
+  const spec = ctx.createLinearGradient(0, 0, size, size)
+  spec.addColorStop(0, 'rgba(255,255,255,0.55)')
+  spec.addColorStop(0.35, 'rgba(255,255,255,0)')
+  spec.addColorStop(0.7, 'rgba(255,255,255,0)')
+  spec.addColorStop(1, 'rgba(255,255,255,0.25)')
+  shapePath(ctx, s.shape, c, c, r1 - w * 0.33)
+  ctx.strokeStyle = spec
+  ctx.stroke()
+  ctx.filter = 'none'
   ctx.restore()
-  // crisp dark edges
-  ctx.lineWidth = Math.max(1, size * 0.005)
-  ctx.strokeStyle = 'rgba(20,10,5,0.85)'
+  // soft outline
+  ctx.save()
+  ctx.lineWidth = Math.max(0.8, size * 0.003)
+  ctx.strokeStyle = 'rgba(25,12,5,0.55)'
   shapePath(ctx, s.shape, c, c, r1 - ctx.lineWidth / 2)
   ctx.stroke()
   shapePath(ctx, s.shape, c, c, r2 + ctx.lineWidth / 2)
   ctx.stroke()
+  ctx.restore()
 }
 
 function stud(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, stops: string[]) {
@@ -234,12 +275,15 @@ export function renderToken(canvas: HTMLCanvasElement, size: number, img: HTMLIm
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, size, size)
+  ctx.imageSmoothingQuality = 'high'
   const c = size / 2
-  const hasBorder = s.border !== 'none'
+  const frameInfo = s.border.startsWith('frame:') ? FRAMES.find((f) => f.id === s.border) : undefined
+  const frame = frameInfo ? frameCache.get(frameInfo.id) : undefined
+  const hasBorder = s.border !== 'none' && !frameInfo
   const bw = hasBorder ? (s.borderWidth / 100) * size : 0
   const spikes = s.border === 'spiked' ? bw * 0.55 : 0
   const outer = size / 2 - Math.max(1, size * 0.004) - spikes
-  const inner = outer - bw
+  const inner = frameInfo ? (size / 2) * frameInfo.inner : outer - bw
   const stops = materialStops(s)
 
   // ---- portrait layer (image + tint) masked to the shape ----
@@ -274,19 +318,23 @@ export function renderToken(canvas: HTMLCanvasElement, size: number, img: HTMLIm
     l.restore()
   }
   l.globalCompositeOperation = 'destination-in'
-  shapePath(l, s.shape, c, c, (hasBorder ? inner : outer) + 1)
+  shapePath(l, s.shape, c, c, (hasBorder || frameInfo ? inner : outer) + 1)
   l.fillStyle = '#000'
   l.fill()
   ctx.drawImage(layer, 0, 0)
 
+  if (frame) {
+    ctx.drawImage(frame, 0, 0, size, size)
+    return
+  }
   if (!hasBorder) return
 
   // inner shadow cast by the frame onto the portrait
   ctx.save()
   shapePath(ctx, s.shape, c, c, inner + 1)
   ctx.clip()
-  ctx.shadowColor = 'rgba(0,0,0,0.75)'
-  ctx.shadowBlur = bw * 0.9
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'
+  ctx.shadowBlur = bw * 1.2
   ctx.lineWidth = bw
   ctx.strokeStyle = 'rgba(0,0,0,0.6)'
   shapePath(ctx, s.shape, c, c, inner + bw / 2)
@@ -406,4 +454,13 @@ export function renderToken(canvas: HTMLCanvasElement, size: number, img: HTMLIm
       break
     }
   }
+}
+
+/** Render a token at full size to a PNG blob (used by the top-bar download). */
+export async function renderTokenBlob(source: string | null, s: TokenSettings, size = 1024): Promise<Blob | null> {
+  await loadFrames()
+  const img = source ? await loadImage(source) : null
+  const c = document.createElement('canvas')
+  renderToken(c, size, img, s)
+  return new Promise((resolve) => c.toBlob(resolve, 'image/png'))
 }

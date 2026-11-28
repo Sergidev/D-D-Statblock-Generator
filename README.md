@@ -11,8 +11,9 @@ A WYSIWYG editor for 5e-compatible monster stat blocks. Instead of filling in a 
 - **Ability library**: ~380 traits, actions, reactions and legendary actions taken from the SRD monsters, plus generic Melee/Ranged Attack, Multiattack, Spellcasting, etc. Searchable, one per row. Adding the same one twice numbers it (Melee Attack 2, 3…). The creature's name is filled in automatically.
 - **Formatting**: one or two columns, themes, heading/text/bar colors, parchment/plain/dark/transparent background, fonts, text size, width, bars.
 - **Export**: JPG (default) or PNG at 1×–4×, cropped exactly to the stat block, and save/load JSON (including the token) to keep editing later. Work is autosaved in the browser.
-- **Token maker** on the same page: upload, drag or paste an image, pan/zoom/rotate it, choose circle/square/hex, pick one of 12 gradient materials or a custom color and a border style (plain, groove, studs, runic, notched, spiked), add a tint, and download a PNG. The token shows live in the stat block header.
-- UI in Spanish and English. Undo/redo with Ctrl+Z / Ctrl+Shift+Z.
+- **Token maker** on the same page: upload, drag or paste an image, pan/zoom/rotate it, choose circle/square/hex, pick one of 12 gradient materials or a custom color and a border style (plain, groove, studs, runic, notched, spiked, or your own image frames), add a tint, and download a 1024 px PNG. The token shows live in the stat block header.
+- **Custom token borders**: drop square PNG/WebP frames into `src/assets/borders/` (see the README there).
+- Undo/redo with Ctrl+Z / Ctrl+Shift+Z.
 
 Text markup inside descriptions: `*italic*`, `**bold**`. Attack phrases like *Melee Weapon Attack:* and *Hit:* are italicized automatically.
 
