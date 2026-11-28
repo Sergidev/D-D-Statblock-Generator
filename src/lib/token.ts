@@ -200,7 +200,8 @@ function mottle(): HTMLCanvasElement {
   let seed = 1337
   const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
   const out = document.createElement('canvas')
-  out.width = out.height = 256
+  const N = 512
+  out.width = out.height = N
   const o = out.getContext('2d')!
   for (const [cells, alpha] of [[6, 0.75], [18, 0.45], [48, 0.25]] as const) {
     const small = document.createElement('canvas')
@@ -215,13 +216,13 @@ function mottle(): HTMLCanvasElement {
     o.globalAlpha = alpha
     o.imageSmoothingEnabled = true
     o.imageSmoothingQuality = 'high'
-    o.filter = `blur(${256 / cells / 2}px)`
-    o.drawImage(small, -256 / cells, -256 / cells, 256 + 512 / cells, 256 + 512 / cells)
+    o.filter = `blur(${N / cells / 2}px)`
+    o.drawImage(small, -N / cells, -N / cells, N + (2 * N) / cells, N + (2 * N) / cells)
   }
   o.filter = 'none'
   o.globalAlpha = 1
   // Stretch the levels so the blotches have real contrast (blurring flattens them towards grey).
-  const img = o.getImageData(0, 0, 256, 256)
+  const img = o.getImageData(0, 0, N, N)
   let lo = 255
   let hi = 0
   for (let i = 0; i < img.data.length; i += 4) {

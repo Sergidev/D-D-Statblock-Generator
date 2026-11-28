@@ -13,7 +13,10 @@ interface Props {
   onFormat: (patch: Partial<FormatOptions>) => void
 }
 
-const PREVIEW = 480
+// Canvas sizes are 2x their on-screen size so rings stay crisp on hi-DPI screens and in exports.
+const PREVIEW = 960
+const SHEET_IMAGE = 640
+const THUMB = 192
 const BORDERS: BorderStyle[] = ['none', 'plain', 'groove', 'studded', 'runic', 'notched', 'spiked', ...FRAMES.map((f) => f.id)]
 const frameLabel = (b: BorderStyle) => FRAMES.find((f) => f.id === b)?.label
 
@@ -63,14 +66,14 @@ export function TokenPanel({ settings: s, onSettings, source, onSource, onRender
   }, [source])
 
   useEffect(() => {
-    if (canvasRef.current) renderToken(canvasRef.current, PREVIEW, img, s)
-    if (!img) {
-      onRender(null)
-      return
-    }
+    // While dragging, zooming or sliding, draw a quick half-size frame; the sharp one follows once input pauses.
+    if (canvasRef.current) renderToken(canvasRef.current, PREVIEW / 2, img, s)
+    if (!img) onRender(null)
     const id = setTimeout(() => {
+      if (canvasRef.current) renderToken(canvasRef.current, PREVIEW, img, s)
+      if (!img) return
       const c = document.createElement('canvas')
-      renderToken(c, 320, img, s)
+      renderToken(c, SHEET_IMAGE, img, s)
       onRender(c.toDataURL('image/png'))
     }, 120)
     return () => clearTimeout(id)
@@ -245,7 +248,7 @@ function BorderThumb({ border, settings, ready }: { border: BorderStyle; setting
   const { shape, material, borderColor } = settings
   useEffect(() => {
     if (ref.current)
-      renderToken(ref.current, 96, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: Math.max(settings.borderWidth, 7) })
+      renderToken(ref.current, THUMB, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: Math.max(settings.borderWidth, 7) })
   }, [border, shape, material, borderColor, ready, settings.borderWidth]) // eslint-disable-line react-hooks/exhaustive-deps
   return <canvas ref={ref} className="border-canvas" />
 }
