@@ -1,0 +1,264 @@
+import { forwardRef, type CSSProperties, type ReactNode } from 'react'
+import type { AbilityKey, Entry, FormatOptions, Monster, OptionalProp, Section } from '../types'
+import { ABILITY_KEYS } from '../types'
+import { Editable } from './Editable'
+import { challengeText, fmtMod, isBulleted, newEntry, profBonus, uid } from '../lib/util'
+import { fontCss, BODY_FONTS, HEADING_FONTS } from '../fonts'
+import { useT } from '../i18n'
+
+const PROP_LABELS: Record<OptionalProp, string> = {
+  saves: 'Saving Throws',
+  skills: 'Skills',
+  vulnerabilities: 'Damage Vulnerabilities',
+  resistances: 'Damage Resistances',
+  immunities: 'Damage Immunities',
+  conditionImmunities: 'Condition Immunities',
+  gear: 'Gear',
+}
+const PROP_ORDER: OptionalProp[] = ['saves', 'skills', 'vulnerabilities', 'resistances', 'immunities', 'conditionImmunities', 'gear']
+
+interface Props {
+  monster: Monster
+  format: FormatOptions
+  onChange: (m: Monster) => void
+  clean: boolean
+}
+
+const Rule = () => (
+  <svg className="sb-rule" viewBox="0 0 400 6" preserveAspectRatio="none" aria-hidden>
+    <polygon points="0,0 400,3 0,6" />
+  </svg>
+)
+
+function Line({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="sb-line">
+      <span className="sb-label">{label}</span> {children}
+    </div>
+  )
+}
+
+function Controls({ children }: { children: ReactNode }) {
+  return <span className="sb-controls no-export">{children}</span>
+}
+
+export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, format: f, onChange, clean }, ref) {
+  const t = useT()
+  const set = (patch: Partial<Monster>) => onChange({ ...m, ...patch })
+  const setAbility = (k: AbilityKey, v: string) => {
+    const n = parseInt(v.replace(/[^\d-]/g, ''), 10)
+    if (!Number.isNaN(n)) set({ abilities: { ...m.abilities, [k]: Math.max(0, Math.min(99, n)) } })
+  }
+  const setProp = (k: OptionalProp, v: string) => {
+    const props = { ...m.props }
+    if (v.trim()) props[k] = v
+    else delete props[k]
+    set({ props })
+  }
+  const updateSection = (id: string, fn: (s: Section) => Section | null) => {
+    const sections = m.sections.map((s) => (s.id === id ? fn(s) : s)).filter((s): s is Section => !!s)
+    set({ sections })
+  }
+  const updateEntry = (sid: string, eid: string, patch: Partial<Entry>) =>
+    updateSection(sid, (s) => ({ ...s, entries: s.entries.map((e) => (e.id === eid ? { ...e, ...patch } : e)) }))
+  const moveEntry = (sid: string, idx: number, dir: -1 | 1) =>
+    updateSection(sid, (s) => {
+      const j = idx + dir
+      if (j < 0 || j >= s.entries.length) return s
+      const entries = [...s.entries]
+      ;[entries[idx], entries[j]] = [entries[j], entries[idx]]
+      return { ...s, entries }
+    })
+
+  const style = {
+    '--sb-accent': f.accent,
+    '--sb-text': f.text,
+    '--sb-bar': f.bar,
+    '--sb-heading': fontCss(HEADING_FONTS, f.headingFont),
+    '--sb-body': fontCss(BODY_FONTS, f.bodyFont),
+    '--sb-size': `${f.fontSize}px`,
+    width: `${f.width}px`,
+  } as CSSProperties
+
+  const missingProps = PROP_ORDER.filter((k) => m.props[k] === undefined)
+
+  return (
+    <div className={`sb-export ${f.shadow ? 'with-shadow' : ''}`} ref={ref}>
+      <div className={`sb bg-${f.background} ${f.shadow ? 'shadow' : ''} ${clean ? 'clean' : ''}`} style={style}>
+        {f.bars && <div className="sb-bar" />}
+        <div className={`sb-body cols-${f.columns}`}>
+          <div className="sb-block sb-head">
+            {f.showImage && m.image && (
+              <div className="sb-image" style={{ width: f.imageSize, height: f.imageSize }}>
+                <img src={m.image} alt="" />
+                <Controls>
+                  <button title={t.removeImage} onClick={() => set({ image: undefined })}>✕</button>
+                </Controls>
+              </div>
+            )}
+            <h1 className="sb-name">
+              <Editable value={m.name} onChange={(name) => set({ name })} placeholder="Name" />
+            </h1>
+            <div className="sb-meta">
+              <Editable value={m.meta} onChange={(meta) => set({ meta })} placeholder="Size type, alignment" />
+            </div>
+          </div>
+          <Rule />
+          <div className="sb-block">
+            <Line label="Armor Class"><Editable value={m.ac} onChange={(ac) => set({ ac })} /></Line>
+            <Line label="Hit Points"><Editable value={m.hp} onChange={(hp) => set({ hp })} /></Line>
+            <Line label="Speed"><Editable value={m.speed} onChange={(speed) => set({ speed })} /></Line>
+          </div>
+          <Rule />
+          <div className="sb-block sb-abilities">
+            {ABILITY_KEYS.map((k) => (
+              <div key={k} className="sb-ability">
+                <div className="sb-ability-name">{k.toUpperCase()}</div>
+                <div>
+                  <Editable
+                    value={String(m.abilities[k])}
+                    onChange={(v) => setAbility(k, v)}
+                    display={`${m.abilities[k]} (${fmtMod(m.abilities[k])})`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <Rule />
+          <div className="sb-block sb-props-block">
+            {PROP_ORDER.filter((k) => m.props[k] !== undefined).map((k) => (
+              <Line key={k} label={PROP_LABELS[k]}>
+                <Editable value={m.props[k] ?? ''} onChange={(v) => setProp(k, v)} autoEdit={m.props[k] === ''} />
+              </Line>
+            ))}
+            <Line label="Senses"><Editable value={m.senses} onChange={(senses) => set({ senses })} /></Line>
+            <Line label="Languages"><Editable value={m.languages} onChange={(languages) => set({ languages })} /></Line>
+            <div className="sb-line sb-cr-line">
+              <span>
+                <span className="sb-label">Challenge</span>{' '}
+                <Editable value={m.cr} onChange={(cr) => set({ cr })} display={challengeText(m.cr)} />
+              </span>
+              {f.showProfBonus && (
+                <span>
+                  <span className="sb-label">Proficiency Bonus</span> +{profBonus(m.cr)}
+                </span>
+              )}
+            </div>
+            {missingProps.length > 0 && (
+              <div className="sb-add-props no-export">
+                <button>+ {t.addProp}</button>
+                <div className="sb-prop-list">
+                  {missingProps.map((k) => (
+                    <button key={k} onClick={() => set({ props: { ...m.props, [k]: '' } })}>
+                      {PROP_LABELS[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <Rule />
+          {m.sections.map((s) => (
+            <SectionView
+              key={s.id}
+              section={s}
+              onUpdate={(fn) => updateSection(s.id, fn)}
+              onEntry={(eid, patch) => updateEntry(s.id, eid, patch)}
+              onMove={(i, d) => moveEntry(s.id, i, d)}
+            />
+          ))}
+        </div>
+        {f.bars && <div className="sb-bar" />}
+      </div>
+    </div>
+  )
+})
+
+function SectionView({
+  section: s,
+  onUpdate,
+  onEntry,
+  onMove,
+}: {
+  section: Section
+  onUpdate: (fn: (s: Section) => Section | null) => void
+  onEntry: (eid: string, patch: Partial<Entry>) => void
+  onMove: (idx: number, dir: -1 | 1) => void
+}) {
+  const t = useT()
+  const bulleted = isBulleted(s.kind)
+  const addEntry = () =>
+    onUpdate((sec) => ({ ...sec, entries: [...sec.entries, bulleted ? newEntry('', 'New effect.') : newEntry()] }))
+
+  const entryControls = (e: Entry, i: number) => (
+    <Controls>
+      <button title={t.moveUp} disabled={i === 0} onClick={() => onMove(i, -1)}>↑</button>
+      <button title={t.moveDown} disabled={i === s.entries.length - 1} onClick={() => onMove(i, 1)}>↓</button>
+      <button
+        title={t.duplicate}
+        onClick={() =>
+          onUpdate((sec) => {
+            const entries = [...sec.entries]
+            entries.splice(i + 1, 0, { ...e, id: uid() })
+            return { ...sec, entries }
+          })
+        }
+      >⧉</button>
+      <button title={t.remove} onClick={() => onUpdate((sec) => ({ ...sec, entries: sec.entries.filter((x) => x.id !== e.id) }))}>✕</button>
+    </Controls>
+  )
+
+  // Rendered flat (no wrapper) so CSS columns never split a container; each child avoids breaks.
+  return (
+    <>
+      {s.kind !== 'traits' && (
+        <h3 className="sb-section-title sb-block">
+          <Editable value={s.title} onChange={(title) => onUpdate((sec) => ({ ...sec, title }))} />
+          <Controls>
+            <button title={t.addEntry} onClick={addEntry}>＋</button>
+            <button title={t.removeSection} onClick={() => onUpdate(() => null)}>✕</button>
+          </Controls>
+        </h3>
+      )}
+      {(s.intro || s.kind === 'legendary' || bulleted || s.kind === 'mythic') && (
+        <p className={`sb-intro sb-block ${s.intro.trim() ? '' : 'no-export'}`}>
+          <Editable value={s.intro} multiline rich placeholder="Intro text…" onChange={(intro) => onUpdate((sec) => ({ ...sec, intro }))} />
+        </p>
+      )}
+      {s.entries.map((e, i) =>
+        bulleted ? (
+          <div key={e.id} className="sb-entry sb-bullet sb-block">
+            {entryControls(e, i)}
+            {e.name && (
+              <>
+                <span className="sb-entry-name">
+                  <Editable value={e.name} onChange={(name) => onEntry(e.id, { name })} />
+                </span>{' '}
+              </>
+            )}
+            <Editable value={e.text} multiline rich onChange={(text) => onEntry(e.id, { text })} />
+          </div>
+        ) : (
+          <p key={e.id} className="sb-entry sb-block">
+            {entryControls(e, i)}
+            <span className="sb-entry-name">
+              <Editable value={e.name} placeholder="Name" onChange={(name) => onEntry(e.id, { name })} />
+              {e.name.trim() ? '.' : ''}
+            </span>{' '}
+            <Editable value={e.text} multiline rich onChange={(text) => onEntry(e.id, { text })} />
+          </p>
+        ),
+      )}
+      {(s.outro || bulleted) && (
+        <p className={`sb-intro sb-block ${s.outro.trim() ? '' : 'no-export'}`}>
+          <Editable value={s.outro} multiline rich placeholder="Closing text…" onChange={(outro) => onUpdate((sec) => ({ ...sec, outro }))} />
+        </p>
+      )}
+      <div className="sb-add-entry-row no-export">
+        <div className="sb-add-entry">
+          <button onClick={addEntry}>＋ {t.addEntry}{s.kind === 'traits' ? ' trait' : ''}</button>
+        </div>
+      </div>
+    </>
+  )
+}
