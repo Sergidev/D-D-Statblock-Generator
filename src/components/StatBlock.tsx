@@ -164,16 +164,17 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
                 key={k}
                 label={PROP_LABELS[k]}
                 picker={
-                  k !== 'gear' && (
-                    <PropPicker
+                  <>
+                    <button className="sb-remove-line no-export" title={`Remove ${PROP_LABELS[k]}`} onClick={() => setProp(k, '')}>✕</button>
+                    {k !== 'gear' && <PropPicker
                       kind={k as PickKind}
                       monster={m}
                       value={m.props[k] ?? ''}
                       onChange={(v) => setProp(k, v)}
                       autoOpen={m.props[k] === ''}
                       onClose={() => !m.props[k]?.trim() && setProp(k, '')}
-                    />
-                  )
+                    />}
+                  </>
                 }
               >
                 <Editable value={m.props[k] ?? ''} onChange={(v) => setProp(k, v)} autoEdit={k === 'gear' && m.props[k] === ''} />
