@@ -265,6 +265,9 @@ export default function App() {
             <div className="canvas">
               <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} />
             </div>
+            <footer className="footer">
+              <p>{t.attribution}</p>
+            </footer>
           </section>
           <aside className="side right">
             <details open className="panel-section">
@@ -286,10 +289,6 @@ export default function App() {
           </aside>
         </main>
         {toast && <div className="toast" role="status">{toast}</div>}
-
-        <footer className="footer">
-          <p>{t.attribution}</p>
-        </footer>
       </div>
     </I18nContext.Provider>
   )
