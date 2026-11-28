@@ -1,5 +1,5 @@
 export type TokenShape = 'circle' | 'square' | 'hex'
-export type BorderStyle = 'none' | 'simple' | 'double' | 'metal' | 'studded' | 'runic' | 'laurel'
+export type BorderStyle = 'none' | 'plain' | 'groove' | 'studded' | 'runic' | 'notched' | 'spiked'
 export type TintMode = 'color' | 'multiply' | 'overlay'
 
 export interface TokenSettings {
@@ -9,7 +9,8 @@ export interface TokenSettings {
   rotation: number // degrees
   shape: TokenShape
   border: BorderStyle
-  borderColor: string
+  material: string // material id or 'custom'
+  borderColor: string // used by 'custom'
   borderWidth: number // % of size
   tint: string
   tintStrength: number // 0..1
@@ -24,24 +25,55 @@ export const DEFAULT_TOKEN: TokenSettings = {
   offsetY: 0,
   rotation: 0,
   shape: 'circle',
-  border: 'metal',
-  borderColor: '#b5852d',
-  borderWidth: 7,
+  border: 'plain',
+  material: 'ember',
+  borderColor: '#2f7dd1',
+  borderWidth: 9,
   tint: '#7a1f12',
   tintStrength: 0,
   tintMode: 'color',
-  bgColor: '#2a2420',
-  transparentBg: true,
+  bgColor: '#4a423a',
+  transparentBg: false,
 }
 
+/** Gradient stops, light-to-dark, laid along the top-left → bottom-right diagonal. */
+export const MATERIALS: { id: string; label: string; stops: string[] }[] = [
+  { id: 'ember', label: 'Ember', stops: ['#fff6a0', '#ffd23a', '#ff9a10', '#ef5a06', '#b82204', '#5c0b00'] },
+  { id: 'gold', label: 'Gold', stops: ['#fffbd6', '#f6d36b', '#c99a2e', '#fff0a8', '#a87516', '#4e3305'] },
+  { id: 'silver', label: 'Silver', stops: ['#ffffff', '#e3e7ec', '#9aa3ad', '#f4f6f8', '#6c747e', '#2a2f35'] },
+  { id: 'bronze', label: 'Bronze', stops: ['#ffe2bd', '#e09a55', '#a35b22', '#f2b97c', '#6e3511', '#2d1405'] },
+  { id: 'iron', label: 'Iron', stops: ['#d9dce0', '#8d939b', '#4b5058', '#a7adb5', '#2c3036', '#0f1114'] },
+  { id: 'blood', label: 'Blood', stops: ['#ffc2b8', '#ff4d3d', '#c0160f', '#ff7a66', '#6f0505', '#260000'] },
+  { id: 'emerald', label: 'Emerald', stops: ['#e2ffec', '#5fe39a', '#17944d', '#94f5bf', '#0a5a2c', '#022010'] },
+  { id: 'sapphire', label: 'Sapphire', stops: ['#e3f2ff', '#64b2ff', '#1765d1', '#9fd0ff', '#0a3b85', '#03142f'] },
+  { id: 'amethyst', label: 'Amethyst', stops: ['#f6e6ff', '#c58bff', '#7a34d6', '#e0b8ff', '#41107f', '#15032e'] },
+  { id: 'frost', label: 'Frost', stops: ['#ffffff', '#d8f6ff', '#8fd3ef', '#f0fcff', '#3f8fb8', '#123a52'] },
+  { id: 'bone', label: 'Bone', stops: ['#fffef6', '#f1e7cf', '#c9b68e', '#fbf3df', '#8a7550', '#3b2f1b'] },
+  { id: 'obsidian', label: 'Obsidian', stops: ['#a7a1bd', '#4a445c', '#1b1822', '#6d6788', '#0c0a10', '#000000'] },
+]
+
 const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)))
-export function shade(hex: string, amt: number) {
+function rgb(hex: string) {
   const h = hex.replace('#', '')
   const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16)
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+export function shade(hex: string, amt: number) {
   const f = (c: number) => (amt >= 0 ? c + (255 - c) * amt : c * (1 + amt))
+  const [r, g, b] = rgb(hex)
   return `rgb(${clamp(f(r))}, ${clamp(f(g))}, ${clamp(f(b))})`
 }
+
+export function materialStops(s: Pick<TokenSettings, 'material' | 'borderColor'>) {
+  if (s.material === 'custom') {
+    const c = s.borderColor
+    return [shade(c, 0.75), shade(c, 0.35), c, shade(c, 0.5), shade(c, -0.45), shade(c, -0.8)]
+  }
+  return (MATERIALS.find((m) => m.id === s.material) ?? MATERIALS[0]).stops
+}
+
+/** CSS gradient for UI swatches. */
+export const materialCss = (stops: string[]) => `linear-gradient(135deg, ${stops.join(', ')})`
 
 function polygon(cx: number, cy: number, r: number, sides: number, rot: number) {
   return Array.from({ length: sides }, (_, i) => {
@@ -50,16 +82,29 @@ function polygon(cx: number, cy: number, r: number, sides: number, rot: number) 
   })
 }
 
-function shapePath(ctx: CanvasRenderingContext2D, shape: TokenShape, cx: number, cy: number, r: number) {
-  ctx.beginPath()
-  if (shape === 'circle') ctx.arc(cx, cy, r, 0, Math.PI * 2)
-  else if (shape === 'square') ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.12)
-  else {
+function addShape(ctx: CanvasRenderingContext2D, shape: TokenShape, cx: number, cy: number, r: number) {
+  if (shape === 'circle') {
+    ctx.moveTo(cx + r, cy)
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  } else if (shape === 'square') {
+    ctx.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.14)
+  } else {
     const pts = polygon(cx, cy, r, 6, -Math.PI / 2)
     ctx.moveTo(...pts[0])
     pts.slice(1).forEach((p) => ctx.lineTo(...p))
     ctx.closePath()
   }
+}
+
+function shapePath(ctx: CanvasRenderingContext2D, shape: TokenShape, cx: number, cy: number, r: number) {
+  ctx.beginPath()
+  addShape(ctx, shape, cx, cy, r)
+}
+
+function ringPath(ctx: CanvasRenderingContext2D, shape: TokenShape, cx: number, cy: number, r1: number, r2: number) {
+  ctx.beginPath()
+  addShape(ctx, shape, cx, cy, r1)
+  addShape(ctx, shape, cx, cy, r2)
 }
 
 /** Evenly spaced points (and outward angle) along the shape outline. */
@@ -70,43 +115,136 @@ function pointsOn(shape: TokenShape, cx: number, cy: number, r: number, n: numbe
       return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), a }
     })
   }
-  const verts = shape === 'square'
-    ? [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]]
-    : polygon(cx, cy, r, 6, -Math.PI / 2)
+  const verts =
+    shape === 'square'
+      ? [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]]
+      : polygon(cx, cy, r, 6, -Math.PI / 2)
   const segs = verts.map((v, i) => [v, verts[(i + 1) % verts.length]])
   const lens = segs.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]))
   const total = lens.reduce((s, l) => s + l, 0)
   return Array.from({ length: n }, (_, i) => {
-    let d = (i / n) * total
+    let d = ((i + 0.5) / n) * total
     let k = 0
     while (d > lens[k]) d -= lens[k++]
     const [a, b] = segs[k]
     const t = d / lens[k]
     const x = a[0] + (b[0] - a[0]) * t
     const y = a[1] + (b[1] - a[1]) * t
-    return { x, y, a: Math.atan2(y - cy, x - cx) }
+    return { x, y, a: shape === 'square' ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][k] : Math.atan2(y - cy, x - cx) }
   })
 }
 
-export function renderToken(
-  canvas: HTMLCanvasElement,
-  size: number,
-  img: HTMLImageElement | null,
-  s: TokenSettings,
-) {
+let noiseTile: HTMLCanvasElement | null = null
+function noise() {
+  if (noiseTile) return noiseTile
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')!
+  const img = ctx.createImageData(128, 128)
+  let seed = 1337
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = rnd() * 255
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+    img.data[i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+  noiseTile = c
+  return c
+}
+
+function diagGradient(ctx: CanvasRenderingContext2D, size: number, stops: string[]) {
+  const g = ctx.createLinearGradient(size * 0.1, 0, size * 0.9, size)
+  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c))
+  return g
+}
+
+/** A beveled, gradient-filled metal band between radii r1 (outer) and r2 (inner). */
+function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1: number, r2: number, stops: string[], raised = true) {
+  const c = size / 2
+  const w = r1 - r2
+  ctx.save()
+  ringPath(ctx, s.shape, c, c, r1, r2)
+  ctx.clip('evenodd')
+  // base gradient
+  ctx.fillStyle = diagGradient(ctx, size, stops)
+  ctx.fillRect(0, 0, size, size)
+  // metallic sheen
+  const sheen = ctx.createConicGradient(-Math.PI / 4, c, c)
+  ;[
+    [0, 'rgba(255,255,255,0.55)'], [0.12, 'rgba(255,255,255,0)'], [0.3, 'rgba(0,0,0,0.25)'],
+    [0.45, 'rgba(255,255,255,0.3)'], [0.6, 'rgba(0,0,0,0.3)'], [0.78, 'rgba(255,255,255,0.15)'],
+    [0.9, 'rgba(0,0,0,0.2)'], [1, 'rgba(255,255,255,0.55)'],
+  ].forEach(([o, col]) => sheen.addColorStop(o as number, col as string))
+  ctx.globalCompositeOperation = 'soft-light'
+  ctx.fillStyle = sheen
+  ctx.fillRect(0, 0, size, size)
+  // grain
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = 0.18
+  ctx.fillStyle = ctx.createPattern(noise(), 'repeat')!
+  ctx.fillRect(0, 0, size, size)
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  // bevel: light from top-left on the outer slope, reversed on the inner slope
+  const lw = Math.max(1, w * 0.22)
+  const light = ctx.createLinearGradient(0, 0, size, size)
+  light.addColorStop(0, raised ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.55)')
+  light.addColorStop(0.5, 'rgba(255,255,255,0)')
+  light.addColorStop(1, raised ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.45)')
+  const dark = ctx.createLinearGradient(0, 0, size, size)
+  dark.addColorStop(0, raised ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.5)')
+  dark.addColorStop(0.5, 'rgba(0,0,0,0)')
+  dark.addColorStop(1, raised ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)')
+  ctx.lineWidth = lw
+  shapePath(ctx, s.shape, c, c, r1 - lw / 2)
+  ctx.strokeStyle = light
+  ctx.stroke()
+  shapePath(ctx, s.shape, c, c, r2 + lw / 2)
+  ctx.strokeStyle = dark
+  ctx.stroke()
+  ctx.restore()
+  // crisp dark edges
+  ctx.lineWidth = Math.max(1, size * 0.005)
+  ctx.strokeStyle = 'rgba(20,10,5,0.85)'
+  shapePath(ctx, s.shape, c, c, r1 - ctx.lineWidth / 2)
+  ctx.stroke()
+  shapePath(ctx, s.shape, c, c, r2 + ctx.lineWidth / 2)
+  ctx.stroke()
+}
+
+function stud(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, stops: string[]) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r)
+  g.addColorStop(0, '#ffffff')
+  g.addColorStop(0.25, stops[1])
+  g.addColorStop(0.7, stops[3])
+  g.addColorStop(1, stops[5])
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fillStyle = g
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'
+  ctx.shadowBlur = r * 0.6
+  ctx.shadowOffsetY = r * 0.2
+  ctx.fill()
+  ctx.shadowColor = 'transparent'
+}
+
+export function renderToken(canvas: HTMLCanvasElement, size: number, img: HTMLImageElement | null, s: TokenSettings) {
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, size, size)
   const c = size / 2
-  const bw = s.border === 'none' ? 0 : (s.borderWidth / 100) * size
-  const outer = size / 2 - Math.max(1, size * 0.006)
-  const inner = outer - bw * 0.85
+  const hasBorder = s.border !== 'none'
+  const bw = hasBorder ? (s.borderWidth / 100) * size : 0
+  const spikes = s.border === 'spiked' ? bw * 0.55 : 0
+  const outer = size / 2 - Math.max(1, size * 0.004) - spikes
+  const inner = outer - bw
+  const stops = materialStops(s)
 
-  // --- portrait layer (image + tint), masked to the shape ---
+  // ---- portrait layer (image + tint) masked to the shape ----
   const layer = document.createElement('canvas')
-  layer.width = size
-  layer.height = size
+  layer.width = layer.height = size
   const l = layer.getContext('2d')!
   if (!s.transparentBg) {
     l.fillStyle = s.bgColor
@@ -123,8 +261,7 @@ export function renderToken(
   }
   if (s.tintStrength > 0) {
     const mask = document.createElement('canvas')
-    mask.width = size
-    mask.height = size
+    mask.width = mask.height = size
     mask.getContext('2d')!.drawImage(layer, 0, 0)
     l.save()
     l.globalCompositeOperation = s.tintMode
@@ -137,111 +274,135 @@ export function renderToken(
     l.restore()
   }
   l.globalCompositeOperation = 'destination-in'
-  shapePath(l, s.shape, c, c, inner + bw * 0.05)
+  shapePath(l, s.shape, c, c, (hasBorder ? inner : outer) + 1)
   l.fillStyle = '#000'
   l.fill()
   ctx.drawImage(layer, 0, 0)
 
-  if (s.border === 'none' || bw <= 0) return
-  const mid = outer - bw / 2
-  const col = s.borderColor
-  const ring = (r: number, w: number, style: string | CanvasGradient) => {
-    shapePath(ctx, s.shape, c, c, r)
-    ctx.lineWidth = w
-    ctx.strokeStyle = style
-    ctx.lineJoin = 'round'
-    ctx.stroke()
-  }
-  const metal = () => {
-    const g = ctx.createLinearGradient(0, 0, size, size)
-    g.addColorStop(0, shade(col, 0.55))
-    g.addColorStop(0.35, col)
-    g.addColorStop(0.55, shade(col, -0.35))
-    g.addColorStop(0.75, shade(col, 0.3))
-    g.addColorStop(1, shade(col, -0.5))
-    return g
-  }
-  const edges = () => {
-    ring(outer - size * 0.002, Math.max(1, size * 0.006), shade(col, -0.65))
-    ring(outer - bw + size * 0.002, Math.max(1, size * 0.006), shade(col, -0.65))
+  if (!hasBorder) return
+
+  // inner shadow cast by the frame onto the portrait
+  ctx.save()
+  shapePath(ctx, s.shape, c, c, inner + 1)
+  ctx.clip()
+  ctx.shadowColor = 'rgba(0,0,0,0.75)'
+  ctx.shadowBlur = bw * 0.9
+  ctx.lineWidth = bw
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'
+  shapePath(ctx, s.shape, c, c, inner + bw / 2)
+  ctx.stroke()
+  ctx.restore()
+
+  // spikes sit behind the band
+  if (s.border === 'spiked') {
+    const n = s.shape === 'circle' ? 16 : 18
+    pointsOn(s.shape, c, c, outer - bw * 0.2, n).forEach(({ x, y, a }) => {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(a)
+      ctx.beginPath()
+      ctx.moveTo(0, -bw * 0.32)
+      ctx.lineTo(spikes + bw * 0.25, 0)
+      ctx.lineTo(0, bw * 0.32)
+      ctx.closePath()
+      const g = ctx.createLinearGradient(0, -bw * 0.3, 0, bw * 0.3)
+      g.addColorStop(0, stops[0])
+      g.addColorStop(0.5, stops[2])
+      g.addColorStop(1, stops[5])
+      ctx.fillStyle = g
+      ctx.shadowColor = 'rgba(0,0,0,0.5)'
+      ctx.shadowBlur = bw * 0.2
+      ctx.fill()
+      ctx.restore()
+    })
   }
 
+  // drop shadow under the whole frame
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.45)'
+  ctx.shadowBlur = bw * 0.35
+  ctx.shadowOffsetY = bw * 0.08
+  ringPath(ctx, s.shape, c, c, outer, inner)
+  ctx.fillStyle = stops[4]
+  ctx.fill('evenodd')
+  ctx.restore()
+
   switch (s.border) {
-    case 'simple':
-      ring(mid, bw, col)
+    case 'plain':
+    case 'spiked':
+      band(ctx, s, size, outer, inner, stops)
       break
-    case 'double':
-      ring(outer - bw * 0.2, bw * 0.4, col)
-      ring(outer - bw * 0.8, bw * 0.25, col)
+    case 'groove': {
+      band(ctx, s, size, outer, inner, stops)
+      const m1 = outer - bw * 0.38
+      const m2 = outer - bw * 0.62
+      band(ctx, s, size, m1, m2, [...stops].reverse(), false)
       break
-    case 'metal':
-      ring(mid, bw, metal())
-      edges()
-      break
+    }
     case 'studded': {
-      ring(mid, bw, metal())
-      edges()
-      const n = s.shape === 'circle' ? 16 : 24
-      pointsOn(s.shape, c, c, mid, n).forEach(({ x, y }) => {
-        const r = bw * 0.24
-        const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r)
-        g.addColorStop(0, shade(col, 0.8))
-        g.addColorStop(0.6, shade(col, -0.1))
-        g.addColorStop(1, shade(col, -0.6))
-        ctx.beginPath()
-        ctx.arc(x, y, r, 0, Math.PI * 2)
-        ctx.fillStyle = g
-        ctx.fill()
-      })
+      band(ctx, s, size, outer, inner, stops)
+      const n = s.shape === 'circle' ? 16 : 20
+      pointsOn(s.shape, c, c, outer - bw / 2, n).forEach(({ x, y }) => stud(ctx, x, y, bw * 0.2, stops))
       break
     }
     case 'runic': {
-      ring(mid, bw, shade(col, -0.55))
-      ring(outer - bw * 0.1, bw * 0.14, col)
-      ring(outer - bw * 0.9, bw * 0.14, col)
-      const n = s.shape === 'circle' ? 36 : 40
-      ctx.strokeStyle = shade(col, 0.25)
-      ctx.lineWidth = Math.max(1, bw * 0.09)
+      band(ctx, s, size, outer, inner, stops)
+      const n = s.shape === 'circle' ? 30 : 36
+      ctx.save()
       ctx.lineCap = 'round'
-      pointsOn(s.shape, c, c, mid, n).forEach(({ x, y, a }, i) => {
-        const h = bw * 0.22
+      ctx.lineJoin = 'round'
+      pointsOn(s.shape, c, c, outer - bw / 2, n).forEach(({ x, y, a }, i) => {
+        const h = bw * 0.24
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(a + Math.PI / 2)
-        ctx.beginPath()
-        // small angular glyphs, varying by index
-        const v = i % 4
-        ctx.moveTo(-h * 0.5, -h)
-        ctx.lineTo(v < 2 ? h * 0.5 : -h * 0.5, h)
-        if (v % 2 === 0) {
-          ctx.moveTo(-h * 0.5, 0)
-          ctx.lineTo(h * 0.5, -h * 0.6)
-        } else {
-          ctx.moveTo(h * 0.5, -h)
-          ctx.lineTo(h * 0.5, h * 0.4)
+        const glyph = () => {
+          ctx.beginPath()
+          const v = i % 5
+          ctx.moveTo(-h * 0.45, -h)
+          ctx.lineTo(v < 3 ? h * 0.45 : -h * 0.45, h)
+          if (v % 2 === 0) {
+            ctx.moveTo(-h * 0.45, -h * 0.1)
+            ctx.lineTo(h * 0.45, -h * 0.7)
+          } else {
+            ctx.moveTo(h * 0.45, -h)
+            ctx.lineTo(h * 0.45, h * 0.3)
+          }
         }
+        // engraved: dark groove plus a light lip offset by a pixel
+        glyph()
+        ctx.lineWidth = Math.max(1, bw * 0.1)
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+        ctx.translate(0, Math.max(0.5, bw * 0.02))
+        ctx.stroke()
+        ctx.translate(0, -Math.max(0.5, bw * 0.04))
+        glyph()
+        ctx.strokeStyle = 'rgba(30,10,0,0.75)'
         ctx.stroke()
         ctx.restore()
       })
+      ctx.restore()
       break
     }
-    case 'laurel': {
-      ring(mid, bw, metal())
+    case 'notched': {
+      band(ctx, s, size, outer, inner, stops)
       const n = s.shape === 'circle' ? 24 : 28
-      ctx.fillStyle = shade(col, -0.6)
       pointsOn(s.shape, c, c, outer, n).forEach(({ x, y, a }) => {
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(a)
         ctx.beginPath()
-        ctx.moveTo(0, -bw * 0.18)
-        ctx.lineTo(-bw * 0.45, 0)
-        ctx.lineTo(0, bw * 0.18)
+        ctx.moveTo(1, -bw * 0.16)
+        ctx.lineTo(-bw * 0.42, 0)
+        ctx.lineTo(1, bw * 0.16)
         ctx.closePath()
+        const g = ctx.createLinearGradient(0, -bw * 0.16, 0, bw * 0.16)
+        g.addColorStop(0, 'rgba(0,0,0,0.85)')
+        g.addColorStop(1, 'rgba(0,0,0,0.45)')
+        ctx.fillStyle = g
         ctx.fill()
         ctx.restore()
       })
-      edges()
       break
     }
   }

@@ -18,7 +18,7 @@ export const DEFAULT_FORMAT: FormatOptions = {
   fontSize: 14,
   width: 420,
   bars: true,
-  shadow: true,
+  exportType: 'jpg',
   showImage: true,
   imageSize: 84,
   showProfBonus: false,

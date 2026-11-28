@@ -62,7 +62,7 @@ export interface FormatOptions {
   fontSize: number
   width: number
   bars: boolean
-  shadow: boolean
+  exportType: 'jpg' | 'png'
   showImage: boolean
   imageSize: number
   showProfBonus: boolean
@@ -73,6 +73,7 @@ export interface SaveFile {
   version: 1
   monster: Monster
   format: FormatOptions
+  token?: { settings: unknown; source: string | null }
 }
 
 export const SECTION_ORDER: SectionKind[] = [
