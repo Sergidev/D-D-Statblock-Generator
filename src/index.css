@@ -248,8 +248,15 @@ button, input, select { font: inherit; color: inherit; }
 .material.custom::after { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .border-canvas { width: 36px; height: 36px; flex: none; }
 .dropdown-toggle .border-canvas { width: 32px; height: 32px; }
-.border-list { max-height: 320px; overflow-y: auto; padding: 4px; }
-.border-list .row { align-items: center; gap: 10px; }
+.border-list { max-height: 340px; overflow-y: auto; padding: 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.border-list .row {
+  flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 6px 4px;
+  border: 1px solid transparent; border-radius: 8px; border-bottom: 1px solid transparent; text-align: center;
+}
+.border-list .row:hover { border-color: var(--ui-border); }
+.border-list .row.current { border-color: var(--ui-accent); }
+.border-list .row .border-canvas { width: 56px; height: 56px; }
+.border-list .row-name { font-size: 12px; line-height: 1.2; white-space: normal; }
 .tint-row { align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .color-chip { width: 44px; height: 26px; border: 1px solid var(--ui-border); border-radius: 6px; padding: 1px; background: var(--ui-input); cursor: pointer; }
 .download-row { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

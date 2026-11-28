@@ -30,7 +30,7 @@ export const DEFAULT_TOKEN: TokenSettings = {
   border: 'plain',
   material: 'ember',
   borderColor: '#2f7dd1',
-  borderWidth: 4.5,
+  borderWidth: 5.5,
   tint: '#7a1f12',
   tintStrength: 0,
   tintMode: 'color',
