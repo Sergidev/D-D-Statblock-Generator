@@ -182,3 +182,12 @@
 .picker-custom button:disabled { opacity: .45; cursor: default; }
 .picker-foot { position: sticky; bottom: 0; background: linear-gradient(transparent, #fffaf0 35%); padding: 10px 0 8px; display: flex; justify-content: flex-end; }
 .picker-done { border: 1px solid #b9a982; background: #fff; border-radius: 6px; padding: 4px 14px; cursor: pointer; font: inherit; font-weight: 600; }
+/* Remove an optional line (right margin, mirrors the picker button) */
+.sb-remove-line {
+  position: absolute; right: -17px; top: .2em; width: 15px; height: 15px; padding: 0; line-height: 13px; font-size: 9px; cursor: pointer;
+  border: 1px dashed color-mix(in srgb, var(--sb-accent) 50%, transparent); border-radius: 999px;
+  background: #fffaf0; color: var(--sb-accent); opacity: 0; transition: opacity .15s;
+}
+.sb-line:hover .sb-remove-line, .sb-remove-line:focus-visible { opacity: .8; }
+.sb-remove-line:hover { opacity: 1; background: color-mix(in srgb, var(--sb-accent) 15%, #fffaf0); }
+@media (hover: none) { .sb-remove-line { opacity: .6; } }
