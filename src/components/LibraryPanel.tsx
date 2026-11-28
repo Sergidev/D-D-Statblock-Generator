@@ -23,6 +23,7 @@ const SHORTCUTS: [string, string][] = [
   ['[STR] … [CHA]', 'ability modifier, e.g. +2'],
   ['[3D6]', 'average and dice: 10 (3d6)'],
   ['[STR ATK]', 'attack bonus: modifier + proficiency'],
+  ['[DEX EXP]', 'skill bonus with expertise: modifier + 2 × proficiency'],
   ['[DEX 2D8]', 'damage with that ability: 11 (2d8 + 2)'],
   ['[WIS SAVE]', 'save DC: 8 + proficiency + modifier'],
   ['[3D6 + 1], [STR ATK - 2]', 'add or subtract from any of them'],
