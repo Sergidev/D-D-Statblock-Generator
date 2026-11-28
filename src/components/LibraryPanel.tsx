@@ -18,17 +18,6 @@ interface Props {
   onRename: (patch: { shortName?: string; properName?: boolean }) => void
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['[MON]', "the monster's name (uses the short name above)"],
-  ['[STR] … [CHA]', 'ability modifier, e.g. +2'],
-  ['[3D6]', 'average and dice: 10 (3d6)'],
-  ['[STR ATK]', 'attack bonus: modifier + proficiency'],
-  ['[DEX EXP]', 'skill bonus with expertise: modifier + 2 × proficiency'],
-  ['[DEX 2D8]', 'damage with that ability: 11 (2d8 + 2)'],
-  ['[WIS SAVE]', 'save DC: 8 + proficiency + modifier'],
-  ['[3D6 + 1], [STR ATK - 2]', 'add or subtract from any of them'],
-]
-
 const KINDS: LibKind[] = ['traits', 'actions', 'reactions', 'legendary']
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -91,7 +80,6 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
           </div>
         )}
       </div>
-      <p className="hint small">{t.presetsHint}</p>
 
       <label className="field rename">
         <span>Refer to it in texts as</span>
@@ -105,17 +93,6 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
       <label className="check small-check">
         <input type="checkbox" checked={properName} onChange={(e) => onRename({ properName: e.target.checked })} /> Proper name (no "the")
       </label>
-      <details className="shortcuts">
-        <summary>Text shortcuts</summary>
-        <dl>
-          {SHORTCUTS.map(([k, v]) => (
-            <div key={k}>
-              <dt><code>{k}</code></dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
 
       <h2>{t.sections}</h2>
       <div className="toggles">

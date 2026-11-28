@@ -193,6 +193,52 @@ function diagGradient(ctx: CanvasRenderingContext2D, size: number, stops: string
   return g
 }
 
+// Soft, deterministic mottling (two octaves of smoothed value noise) used to give metal bands a worn patina.
+let mottleCache: HTMLCanvasElement | null = null
+function mottle(): HTMLCanvasElement {
+  if (mottleCache) return mottleCache
+  let seed = 1337
+  const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  const out = document.createElement('canvas')
+  out.width = out.height = 256
+  const o = out.getContext('2d')!
+  for (const [cells, alpha] of [[6, 0.75], [18, 0.45], [48, 0.25]] as const) {
+    const small = document.createElement('canvas')
+    small.width = small.height = cells
+    const sc = small.getContext('2d')!
+    const data = sc.createImageData(cells, cells)
+    for (let i = 0; i < cells * cells; i++) {
+      const v = Math.round(rand() * 255)
+      data.data.set([v, v, v, 255], i * 4)
+    }
+    sc.putImageData(data, 0, 0)
+    o.globalAlpha = alpha
+    o.imageSmoothingEnabled = true
+    o.imageSmoothingQuality = 'high'
+    o.filter = `blur(${256 / cells / 2}px)`
+    o.drawImage(small, -256 / cells, -256 / cells, 256 + 512 / cells, 256 + 512 / cells)
+  }
+  o.filter = 'none'
+  o.globalAlpha = 1
+  // Stretch the levels so the blotches have real contrast (blurring flattens them towards grey).
+  const img = o.getImageData(0, 0, 256, 256)
+  let lo = 255
+  let hi = 0
+  for (let i = 0; i < img.data.length; i += 4) {
+    lo = Math.min(lo, img.data[i])
+    hi = Math.max(hi, img.data[i])
+  }
+  const k = 255 / Math.max(1, hi - lo)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = (img.data[i] - lo) * k
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+    img.data[i + 3] = 255
+  }
+  o.putImageData(img, 0, 0)
+  mottleCache = out
+  return out
+}
+
 /** A softly shaded, gradient-filled band between radii r1 (outer) and r2 (inner). */
 function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1: number, r2: number, stops: string[], raised = true) {
   const c = size / 2
@@ -210,6 +256,12 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   glow.addColorStop(1, 'rgba(0,0,0,0.18)')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, size, size)
+  // subtle worn patina, like hammered or aged metal
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = 0.5
+  ctx.drawImage(mottle(), 0, 0, size, size)
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
   // blurred bevel: highlight on one lip, shade on the other
   const blur = Math.max(0.6, w * 0.18)
   ctx.filter = `blur(${blur}px)`
@@ -244,7 +296,7 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   // soft outline
   ctx.save()
   ctx.lineWidth = Math.max(0.8, size * 0.003)
-  ctx.strokeStyle = 'rgba(25,12,5,0.55)'
+  ctx.strokeStyle = 'rgba(10,5,2,0.8)'
   shapePath(ctx, s.shape, c, c, r1 - ctx.lineWidth / 2)
   ctx.stroke()
   shapePath(ctx, s.shape, c, c, r2 + ctx.lineWidth / 2)

@@ -1,10 +1,18 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Editor visual de stat blocks para 5e: edita directamente sobre el stat block, exporta PNG/JSON y crea tokens." />
+    <meta name="description" content="Visual 5e stat block editor: edit right on the stat block, export JPG/PNG/JSON and make tokens." />
+    <script>
+      // Apply the saved or system theme before first paint.
+      try {
+        var t = localStorage.getItem('dndsb:theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
     <title>D&amp;D Statblock Generator</title>
   </head>
   <body>
