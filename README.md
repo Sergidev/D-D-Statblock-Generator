@@ -30,7 +30,7 @@ Text shortcuts, computed live from the monster:
 | `[WIS SAVE]` | save DC (8 + proficiency + modifier) |
 | `[3D6 + 1]`, `[STR ATK - 2]`, `[WIS SAVE + 3]` | any of the above plus or minus a number |
 
-CR and XP: the official table up to CR 30, then +20,000 XP per CR up to CR 99.
+CR and XP: the official table up to CR 30, then, up to CR 99, a cubic fitted to that table (XP ≈ 15.21·CR³ − 398.29·CR² + 3,676.66·CR − 6,421.94, rounded to the nearest 1,000).
 
 ## Development
 

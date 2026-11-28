@@ -32,7 +32,9 @@ export const xpFor = (cr: string): number | undefined => {
   const c = cr.trim()
   if (XP[c] !== undefined) return XP[c]
   const n = Number(c)
-  if (Number.isInteger(n) && n > 30 && n <= 99) return XP['30'] + (n - 30) * 20000
+  // Above CR 30: a cubic fitted to the official CR 1–30 table, rounded to the nearest 1,000.
+  if (Number.isInteger(n) && n > 30 && n <= 99)
+    return Math.round((15.21 * n ** 3 - 398.29 * n ** 2 + 3676.66 * n - 6421.94) / 1000) * 1000
   return undefined
 }
 export const profBonus = (cr: string) => Math.max(2, Math.floor((Math.max(crToNumber(cr), 1) - 1) / 4) + 2)
