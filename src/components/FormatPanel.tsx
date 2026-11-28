@@ -15,7 +15,6 @@ export function FormatPanel({ format: f, onChange, scale, onScale }: Props) {
   const set = (patch: Partial<FormatOptions>) => onChange({ ...f, ...patch })
   return (
     <div className="panel">
-      <h2>{t.format}</h2>
       <label className="field">
         <span>{t.columns}</span>
         <div className="seg">
@@ -74,23 +73,22 @@ export function FormatPanel({ format: f, onChange, scale, onScale }: Props) {
         <input type="range" min={300} max={1100} step={10} value={f.width} onChange={(e) => set({ width: Number(e.target.value) })} />
       </label>
       <label className="check"><input type="checkbox" checked={f.bars} onChange={(e) => set({ bars: e.target.checked })} /> {t.bars}</label>
-      <label className="check"><input type="checkbox" checked={f.shadow} onChange={(e) => set({ shadow: e.target.checked })} /> {t.shadow}</label>
       <label className="check"><input type="checkbox" checked={f.showProfBonus} onChange={(e) => set({ showProfBonus: e.target.checked })} /> {t.profBonus}</label>
-      <label className="check"><input type="checkbox" checked={f.showImage} onChange={(e) => set({ showImage: e.target.checked })} /> {t.showImage}</label>
-      {f.showImage && (
-        <label className="field">
-          <span>{t.imageSize}: {f.imageSize}px</span>
-          <input type="range" min={40} max={200} step={2} value={f.imageSize} onChange={(e) => set({ imageSize: Number(e.target.value) })} />
-        </label>
-      )}
-      <label className="field">
-        <span>{t.exportScale}</span>
+      <div className="field">
+        <span>{t.imageFormat}</span>
+        <div className="seg">
+          <button className={f.exportType === 'jpg' ? 'on' : ''} onClick={() => set({ exportType: 'jpg' })}>JPG</button>
+          <button className={f.exportType === 'png' ? 'on' : ''} onClick={() => set({ exportType: 'png' })}>PNG</button>
+        </div>
+      </div>
+      <div className="field">
+        <span>{t.resolution}</span>
         <div className="seg">
           {[1, 2, 3, 4].map((n) => (
             <button key={n} className={scale === n ? 'on' : ''} onClick={() => onScale(n)}>{n}×</button>
           ))}
         </div>
-      </label>
+      </div>
     </div>
   )
 }

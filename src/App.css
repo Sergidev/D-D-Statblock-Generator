@@ -1,6 +1,4 @@
 /* ---------- Stat block ---------- */
-.sb-export { display: inline-block; }
-.sb-export.with-shadow { padding: 14px; }
 
 .sb {
   --sb-paper: #f4e7c8;
@@ -11,7 +9,8 @@
   line-height: 1.32;
   text-align: left;
 }
-.sb.shadow { box-shadow: 0 2px 10px rgba(40, 25, 10, .35); }
+.sb { box-shadow: 0 2px 12px rgba(40, 25, 10, .3); }
+.sb.exporting { box-shadow: none; }
 .sb.bg-parchment {
   background-color: #f2e4c3;
   background-image:
@@ -29,7 +28,6 @@
   background: var(--sb-bar);
   border-top: 1px solid rgba(0, 0, 0, .35);
   border-bottom: 1px solid rgba(0, 0, 0, .35);
-  margin: 0 -3px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
 }
 .sb-body { padding: 10px 16px 12px; }
@@ -107,13 +105,17 @@
 .sb-props-block { position: relative; }
 .sb-add-entry-row { position: relative; height: 0; break-before: avoid; }
 .sb-add-props, .sb-add-entry { font: 12px/1.3 'Source Sans 3', sans-serif; font-style: normal; font-variant: normal; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; position: absolute; z-index: 6; }
-.sb-add-props { right: 0; bottom: 0; flex-direction: column; align-items: flex-end; }
-.sb-add-props .sb-prop-list { display: none; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; background: #fffaf0; border: 1px solid #b9a982; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.18); position: absolute; right: 0; top: 100%; min-width: 180px; }
-.sb-add-props:hover .sb-prop-list, .sb-add-props:focus-within .sb-prop-list { display: flex; }
-.sb-add-props .sb-prop-list button { border-radius: 4px; text-align: left; opacity: 1; color: #3a2d20; border-color: transparent; }
-.sb-add-props .sb-prop-list button:hover { background: #f1e4c8; }
+.sb-add-props { right: 0; bottom: 0; }
+.prop-menu {
+  position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 190px; padding: 5px;
+  background: #fffaf0; border: 1px solid #b9a982; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.2);
+  font: 13px/1.3 'Source Sans 3', sans-serif; color: #3a2d20;
+}
+.prop-menu button { border: 0; background: transparent; text-align: left; padding: 6px 10px; border-radius: 5px; cursor: pointer; color: inherit; }
+.prop-menu button:hover { background: #f1e4c8; }
 .sb-add-entry { left: 0; top: -6px; }
 .exporting .sf-edit { outline: none !important; background: none !important; }
+.exporting .no-export { display: none !important; }
 .sb-add-label { color: var(--sb-accent); opacity: .8; }
 .sb-add-props > button { background: #fffaf0 !important; }
 .sb-add-props button, .sb-add-entry button {

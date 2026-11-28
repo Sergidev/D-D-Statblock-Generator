@@ -1,4 +1,5 @@
-import { forwardRef, type CSSProperties, type ReactNode } from 'react'
+import { forwardRef, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { AbilityKey, Entry, FormatOptions, Monster, OptionalProp, Section } from '../types'
 import { ABILITY_KEYS } from '../types'
 import { Editable } from './Editable'
@@ -19,6 +20,7 @@ const PROP_ORDER: OptionalProp[] = ['saves', 'skills', 'vulnerabilities', 'resis
 
 interface Props {
   monster: Monster
+  image: string | null
   format: FormatOptions
   onChange: (m: Monster) => void
   clean: boolean
@@ -42,7 +44,7 @@ function Controls({ children }: { children: ReactNode }) {
   return <span className="sb-controls no-export">{children}</span>
 }
 
-export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, format: f, onChange, clean }, ref) {
+export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ monster: m, image, format: f, onChange, clean }, ref) {
   const t = useT()
   const set = (patch: Partial<Monster>) => onChange({ ...m, ...patch })
   const setAbility = (k: AbilityKey, v: string) => {
@@ -83,17 +85,13 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
   const missingProps = PROP_ORDER.filter((k) => m.props[k] === undefined)
 
   return (
-    <div className={`sb-export ${f.shadow ? 'with-shadow' : ''}`} ref={ref}>
-      <div className={`sb bg-${f.background} ${f.shadow ? 'shadow' : ''} ${clean ? 'clean' : ''}`} style={style}>
+    <div className={`sb bg-${f.background} ${clean ? 'clean' : ''}`} style={style} ref={ref}>
         {f.bars && <div className="sb-bar" />}
         <div className={`sb-body cols-${f.columns}`}>
           <div className="sb-block sb-head">
-            {f.showImage && m.image && (
+            {f.showImage && image && (
               <div className="sb-image" style={{ width: f.imageSize, height: f.imageSize }}>
-                <img src={m.image} alt="" />
-                <Controls>
-                  <button title={t.removeImage} onClick={() => set({ image: undefined })}>✕</button>
-                </Controls>
+                <img src={image} alt="" />
               </div>
             )}
             <h1 className="sb-name">
@@ -145,16 +143,11 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
               )}
             </div>
             {missingProps.length > 0 && (
-              <div className="sb-add-props no-export">
-                <button>+ {t.addProp}</button>
-                <div className="sb-prop-list">
-                  {missingProps.map((k) => (
-                    <button key={k} onClick={() => set({ props: { ...m.props, [k]: '' } })}>
-                      {PROP_LABELS[k]}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <AddPropMenu
+                label={t.addProp}
+                options={missingProps.map((k) => ({ key: k, label: PROP_LABELS[k] }))}
+                onPick={(k) => set({ props: { ...m.props, [k]: '' } })}
+              />
             )}
           </div>
           <Rule />
@@ -168,11 +161,61 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
             />
           ))}
         </div>
-        {f.bars && <div className="sb-bar" />}
-      </div>
+      {f.bars && <div className="sb-bar" />}
     </div>
   )
 })
+
+function AddPropMenu({ label, options, onPick }: { label: string; options: { key: OptionalProp; label: string }[]; onPick: (k: OptionalProp) => void }) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  useEffect(() => {
+    if (!pos) return
+    const close = (e: Event) => {
+      if (e.type === 'mousedown' && (e.target as HTMLElement).closest('.prop-menu')) return
+      setPos(null)
+    }
+    window.addEventListener('mousedown', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [pos])
+  return (
+    <div className="sb-add-props no-export">
+      <button
+        ref={btn}
+        onClick={() => {
+          if (pos) return setPos(null)
+          const r = btn.current!.getBoundingClientRect()
+          setPos({ top: r.bottom + 4, right: window.innerWidth - r.right })
+        }}
+      >
+        + {label}
+      </button>
+      {pos &&
+        createPortal(
+          <div className="prop-menu" style={{ top: pos.top, right: pos.right }}>
+            {options.map((o) => (
+              <button
+                key={o.key}
+                onClick={() => {
+                  setPos(null)
+                  onPick(o.key)
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
 
 function SectionView({
   section: s,
