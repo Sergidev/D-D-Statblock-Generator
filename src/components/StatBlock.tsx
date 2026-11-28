@@ -189,17 +189,10 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
             >
               <Editable value={m.languages} onChange={(languages) => set({ languages })} />
             </Line>
-            <div className="sb-line sb-cr-line">
-              <span>
-                <span className="sb-label">Challenge</span>{' '}
-                <Editable value={m.cr} onChange={(cr) => set({ cr })} display={challengeText(m.cr)} />
-              </span>
-              {f.showProfBonus && (
-                <span>
-                  <span className="sb-label">Proficiency Bonus</span> +{profBonus(m.cr)}
-                </span>
-              )}
-            </div>
+            <Line label="Challenge">
+              <Editable value={m.cr} onChange={(cr) => set({ cr })} display={challengeText(m.cr)} />
+            </Line>
+            {f.showProfBonus && <Line label="Proficiency Bonus">+{profBonus(m.cr)}</Line>}
             {missingProps.length > 0 && (
               <AddPropMenu
                 label={t.addProp}

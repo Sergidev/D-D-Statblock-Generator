@@ -6,6 +6,7 @@ import { StatBlock } from './components/StatBlock'
 import { FormatPanel } from './components/FormatPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
+import { TipsPanel } from './components/TipsPanel'
 import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } from './data/srd'
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
@@ -14,6 +15,7 @@ import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds }
 import { generalizeMonster, toShortcut } from './lib/template'
 import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
+import { useTheme } from './lib/useTheme'
 import { DICTS, I18nContext } from './i18n'
 
 const STORAGE_KEY = 'statforge:v1'
@@ -67,6 +69,15 @@ function uniqueName(name: string, existing: string[]) {
 export default function App() {
   const [saved] = useState(loadSaved)
   const history = useHistory<Monster>(() => saved?.monster ?? generalizeMonster(starterMonster()))
+  const { theme, toggle: toggleTheme } = useTheme()
+  const [showTips, setShowTips] = useState(() => {
+    try { return localStorage.getItem('dndsb:tips') !== 'off' } catch { return true }
+  })
+  const toggleTips = () =>
+    setShowTips((v) => {
+      try { localStorage.setItem('dndsb:tips', v ? 'off' : 'on') } catch { /* storage blocked */ }
+      return !v
+    })
   const monster = history.value
   const [format, setFormat] = useState<FormatOptions>(saved?.format ?? DEFAULT_FORMAT)
   const [token, setToken] = useState<TokenSettings>(saved?.token ?? DEFAULT_TOKEN)
@@ -233,6 +244,14 @@ export default function App() {
           </div>
           <div className="toolbar">
             <span className="grow" />
+            <button
+              className="btn ghost icon"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? '☀' : '☾'}
+            </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
             <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
             <button className="btn primary" onClick={exportImage} disabled={busy}>
@@ -259,9 +278,12 @@ export default function App() {
             />
           </aside>
           <section className="center">
-            <p className="hint center-hint">
-              Click any text to edit it. Enter saves, Esc cancels; in descriptions Enter adds a line break and Ctrl+Enter saves. Use <em>*italic*</em> and <strong>**bold**</strong>.
-            </p>
+            <div className="tips-bar">
+              <button className={`btn tips-toggle ${showTips ? 'on' : ''}`} onClick={toggleTips} aria-expanded={showTips}>
+                {showTips ? 'Hide tips' : 'Show tips'}
+              </button>
+            </div>
+            {showTips && <TipsPanel monster={monster} />}
             <div className="canvas">
               <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} />
             </div>
