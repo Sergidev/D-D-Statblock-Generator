@@ -69,14 +69,14 @@ export const CURATED: Library = {
   traits: [
     { name: 'Legendary Resistance (3/Day)', text: 'If {the} fails a saving throw, it can choose to succeed instead.' },
     { name: 'Magic Resistance', text: '{The} has advantage on saving throws against spells and other magical effects.' },
-    { name: 'Innate Spellcasting', text: "{The}'s innate spellcasting ability is Charisma (spell save DC 13). It can innately cast the following spells, requiring no material components:\nAt will: *detect magic, mage hand*\n1/day each: *invisibility, sleep*" },
-    { name: 'Spellcasting', text: '{The} is a 5th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 13, +5 to hit with spell attacks). It has the following wizard spells prepared:\nCantrips (at will): *fire bolt, light, mage hand*\n1st level (4 slots): *magic missile, shield*\n2nd level (3 slots): *misty step*\n3rd level (2 slots): *fireball*' },
+    { name: 'Innate Spellcasting', text: "{The}'s innate spellcasting ability is Charisma (spell save DC [CHA SAVE]). It can innately cast the following spells, requiring no material components:\nAt will: *detect magic, mage hand*\n1/day each: *invisibility, sleep*" },
+    { name: 'Spellcasting', text: '{The} is a 5th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC [INT SAVE], [INT ATK] to hit with spell attacks). It has the following wizard spells prepared:\nCantrips (at will): *fire bolt, light, mage hand*\n1st level (4 slots): *magic missile, shield*\n2nd level (3 slots): *misty step*\n3rd level (2 slots): *fireball*' },
   ],
   actions: [
     { name: 'Multiattack', text: '{The} makes two attacks.' },
-    { name: 'Melee Attack', text: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 6 (1d8 + 2) slashing damage.' },
-    { name: 'Ranged Attack', text: 'Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 6 (1d8 + 2) piercing damage.' },
-    { name: 'Breath Weapon (Recharge 5–6)', text: '{The} exhales fire in a 30-foot cone. Each creature in that area must make a DC 13 Dexterity saving throw, taking 22 (4d10) fire damage on a failed save, or half as much damage on a successful one.' },
+    { name: 'Melee Attack', text: 'Melee Weapon Attack: [STR ATK] to hit, reach 5 ft., one target. Hit: [STR 1D8] slashing damage.' },
+    { name: 'Ranged Attack', text: 'Ranged Weapon Attack: [DEX ATK] to hit, range 80/320 ft., one target. Hit: [DEX 1D8] piercing damage.' },
+    { name: 'Breath Weapon (Recharge 5–6)', text: '{The} exhales fire in a 30-foot cone. Each creature in that area must make a DC [CON SAVE] Dexterity saving throw, taking [4D10] fire damage on a failed save, or half as much damage on a successful one.' },
   ],
   reactions: [
     { name: 'Parry', text: '{The} adds 2 to its AC against one melee attack that would hit it. To do so, {the} must see the attacker and be wielding a melee weapon.' },

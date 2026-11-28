@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { RichText } from '../lib/richText'
+import { useTemplate } from '../lib/template'
 
 interface Props {
   value: string
@@ -21,6 +22,7 @@ interface Props {
  */
 export function Editable({ value, onChange, placeholder = '…', multiline, rich, className = '', display, autoEdit }: Props) {
   const [editing, setEditing] = useState(!!autoEdit)
+  const tpl = useTemplate()
   const ref = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function Editable({ value, onChange, placeholder = '…', multiline, rich
       onClick={() => setEditing(true)}
       onFocus={() => setEditing(true)}
     >
-      {empty ? placeholder : display ?? (rich ? <RichText text={value} /> : value)}
+      {empty ? placeholder : display ?? (rich ? <RichText text={tpl(value)} /> : tpl(value))}
     </span>
   )
 }

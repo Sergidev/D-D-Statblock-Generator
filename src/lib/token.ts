@@ -127,8 +127,6 @@ export function materialStops(s: Pick<TokenSettings, 'material' | 'borderColor'>
   return (MATERIALS.find((m) => m.id === s.material) ?? MATERIALS[0]).stops
 }
 
-/** CSS gradient for UI swatches. */
-export const materialCss = (stops: string[]) => `linear-gradient(135deg, ${stops.join(', ')})`
 
 function polygon(cx: number, cy: number, r: number, sides: number, rot: number) {
   return Array.from({ length: sides }, (_, i) => {
@@ -463,4 +461,34 @@ export async function renderTokenBlob(source: string | null, s: TokenSettings, s
   const c = document.createElement('canvas')
   renderToken(c, size, img, s)
   return new Promise((resolve) => c.toBlob(resolve, 'image/png'))
+}
+
+/** Small glossy disc used for the material picker, rendered at device pixel ratio. */
+export function renderSwatch(canvas: HTMLCanvasElement, cssSize: number, stops: string[]) {
+  const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1))
+  const size = cssSize * dpr
+  canvas.width = canvas.height = size
+  canvas.style.width = canvas.style.height = `${cssSize}px`
+  const ctx = canvas.getContext('2d')!
+  const c = size / 2
+  const r = c - dpr
+  ctx.clearRect(0, 0, size, size)
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(c, c, r, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.fillStyle = diagGradient(ctx, size, stops)
+  ctx.fillRect(0, 0, size, size)
+  const glow = ctx.createRadialGradient(c - r * 0.35, c - r * 0.45, 0, c - r * 0.35, c - r * 0.45, r * 1.2)
+  glow.addColorStop(0, 'rgba(255,255,255,0.55)')
+  glow.addColorStop(0.4, 'rgba(255,255,255,0.08)')
+  glow.addColorStop(1, 'rgba(0,0,0,0.25)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, size, size)
+  ctx.restore()
+  ctx.beginPath()
+  ctx.arc(c, c, r - dpr * 0.5, 0, Math.PI * 2)
+  ctx.lineWidth = dpr
+  ctx.strokeStyle = 'rgba(30,15,5,0.45)'
+  ctx.stroke()
 }

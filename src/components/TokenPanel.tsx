@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FRAMES, loadFrames, MATERIALS, materialCss, materialStops, renderToken, type BorderStyle, type TintMode, type TokenSettings, type TokenShape } from '../lib/token'
+import { FRAMES, loadFrames, MATERIALS, materialStops, renderSwatch, renderToken, type BorderStyle, type TintMode, type TokenSettings, type TokenShape } from '../lib/token'
 import type { FormatOptions } from '../types'
 import { useT } from '../i18n'
 
@@ -188,41 +188,40 @@ export function TokenPanel({ settings: s, onSettings, source, onSource, onRender
         </div>
       </div>
 
-      {!s.border.startsWith('frame:') && <div className="field">
-        <span>{t.material}</span>
-        <div className="materials">
-          {MATERIALS.map((m) => (
-            <button key={m.id} title={m.label} className={`material ${s.material === m.id ? 'on' : ''}`} style={{ background: materialCss(m.stops) }} onClick={() => set({ material: m.id })} />
-          ))}
-          <label title={t.customColor} className={`material custom ${s.material === 'custom' ? 'on' : ''}`} style={{ background: materialCss(materialStops({ material: 'custom', borderColor: s.borderColor })) }}>
-            <input type="color" value={s.borderColor} onChange={(e) => set({ borderColor: e.target.value, material: 'custom' })} />
-          </label>
-        </div>
-      </div>}
-
       <div className="field">
         <span>{t.border}</span>
-        <div className="border-grid">
-          {BORDERS.map((b) => (
-            <BorderThumb key={b} border={b} settings={s} ready={framesLoaded} active={s.border === b} label={frameLabel(b) ?? t[`border_${b as Exclude<BorderStyle, `frame:${string}`>}`]} onClick={() => set({ border: b })} />
-          ))}
-        </div>
+        <BorderSelect value={s.border} settings={s} ready={framesLoaded} labelOf={(b) => frameLabel(b) ?? t[`border_${b as Exclude<BorderStyle, `frame:${string}`>}`]} onChange={(b) => set({ border: b })} />
       </div>
+
       {!s.border.startsWith('frame:') && s.border !== 'none' && (
-        <label className="field">
-          <span>{t.borderWidth}: {s.borderWidth}%</span>
-          <input type="range" min={2} max={12} step={0.5} value={s.borderWidth} onChange={(e) => set({ borderWidth: Number(e.target.value) })} />
-        </label>
+        <>
+          <div className="field">
+            <span>{t.material}</span>
+            <div className="materials">
+              {MATERIALS.map((m) => (
+                <button key={m.id} title={m.label} aria-label={m.label} className={`material ${s.material === m.id ? 'on' : ''}`} onClick={() => set({ material: m.id })}>
+                  <Swatch stops={m.stops} />
+                </button>
+              ))}
+              <label title={t.customColor} className={`material custom ${s.material === 'custom' ? 'on' : ''}`}>
+                <Swatch stops={materialStops({ material: 'custom', borderColor: s.borderColor })} />
+                <input type="color" value={s.borderColor} onChange={(e) => set({ borderColor: e.target.value, material: 'custom' })} />
+              </label>
+            </div>
+          </div>
+          <label className="field">
+            <span>{t.borderWidth}: {s.borderWidth}%</span>
+            <input type="range" min={2} max={12} step={0.5} value={s.borderWidth} onChange={(e) => set({ borderWidth: Number(e.target.value) })} />
+          </label>
+        </>
       )}
 
-      <div className="field-row">
-        <label className="field color"><span>{t.tint}</span><input type="color" value={s.tint} onChange={(e) => set({ tint: e.target.value, tintStrength: s.tintStrength || 0.4 })} /></label>
-        <label className="field color"><span>{t.bgColor}</span><input type="color" value={s.bgColor} onChange={(e) => set({ bgColor: e.target.value, transparentBg: false })} /></label>
+      <div className="field-row tint-row">
+        <label className="check">
+          <input type="checkbox" checked={s.tintStrength > 0} onChange={(e) => set({ tintStrength: e.target.checked ? 0.45 : 0 })} /> {t.tint}
+        </label>
+        {s.tintStrength > 0 && <input className="color-chip" type="color" value={s.tint} aria-label={t.tint} onChange={(e) => set({ tint: e.target.value })} />}
       </div>
-      <label className="field">
-        <span>{t.tintStrength}: {Math.round(s.tintStrength * 100)}%</span>
-        <input type="range" min={0} max={1} step={0.01} value={s.tintStrength} onChange={(e) => set({ tintStrength: Number(e.target.value) })} />
-      </label>
       {s.tintStrength > 0 && (
         <div className="field">
           <div className="seg">
@@ -232,23 +231,70 @@ export function TokenPanel({ settings: s, onSettings, source, onSource, onRender
           </div>
         </div>
       )}
-      <label className="check"><input type="checkbox" checked={s.transparentBg} onChange={(e) => set({ transparentBg: e.target.checked })} /> {t.transparentBg}</label>
+      <div className="field-row tint-row">
+        <label className="check"><input type="checkbox" checked={s.transparentBg} onChange={(e) => set({ transparentBg: e.target.checked })} /> {t.transparentBg}</label>
+        {!s.transparentBg && <input className="color-chip" type="color" value={s.bgColor} aria-label={t.bgColor} onChange={(e) => set({ bgColor: e.target.value })} />}
+      </div>
 
     </div>
   )
 }
 
-function BorderThumb({ border, settings, ready, active, label, onClick }: { border: BorderStyle; settings: TokenSettings; ready: boolean; active: boolean; label: string; onClick: () => void }) {
+function BorderThumb({ border, settings, ready }: { border: BorderStyle; settings: TokenSettings; ready: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { shape, material, borderColor } = settings
   useEffect(() => {
     if (ref.current)
-      renderToken(ref.current, 128, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: Math.max(settings.borderWidth, 7) })
+      renderToken(ref.current, 96, null, { ...settings, border, transparentBg: false, bgColor: '#4a423a', tintStrength: 0, borderWidth: Math.max(settings.borderWidth, 7) })
   }, [border, shape, material, borderColor, ready, settings.borderWidth]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} className="border-canvas" />
+}
+
+function BorderSelect({ value, settings, ready, labelOf, onChange }: { value: BorderStyle; settings: TokenSettings; ready: boolean; labelOf: (b: BorderStyle) => string; onChange: (b: BorderStyle) => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', close)
+    return () => window.removeEventListener('mousedown', close)
+  }, [open])
   return (
-    <button className={`border-thumb ${active ? 'on' : ''}`} onClick={onClick} title={label}>
-      <canvas ref={ref} />
-      <span>{label}</span>
-    </button>
+    <div className={`dropdown ${open ? 'open' : ''}`} ref={box}>
+      <button className="dropdown-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <BorderThumb border={value} settings={settings} ready={ready} />
+        <span className="row-name">{labelOf(value)}</span>
+        <span className="caret" aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div className="dropdown-panel border-list">
+          {BORDERS.map((b) => (
+            <button
+              key={b}
+              className={`row ${b === value ? 'current' : ''}`}
+              onClick={() => {
+                onChange(b)
+                setOpen(false)
+              }}
+            >
+              <BorderThumb border={b} settings={settings} ready={ready} />
+              <span className="row-name">{labelOf(b)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
+}
+
+/** Hi-DPI material swatch drawn on canvas, so gradients stay smooth on any screen. */
+function Swatch({ stops }: { stops: string[] }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const key = stops.join()
+  useEffect(() => {
+    if (ref.current) renderSwatch(ref.current, 32, stops)
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} className="swatch-canvas" />
 }

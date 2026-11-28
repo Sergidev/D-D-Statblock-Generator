@@ -37,6 +37,10 @@ export type OptionalProp =
 
 export interface Monster {
   name: string
+  /** How [MON] refers to the creature, e.g. "rat" for "Supersonic Giant Rat". */
+  shortName?: string
+  /** Proper name: [MON] reads "Strahd" instead of "the strahd". */
+  properName?: boolean
   meta: string // "Medium humanoid (goblinoid), neutral evil"
   ac: string
   hp: string
