@@ -1,4 +1,4 @@
-# Statforge: D&D 5e stat block & token editor
+# D&D Statblock Generator: 5e stat block & token editor
 
 A WYSIWYG editor for 5e-compatible monster stat blocks. Instead of filling in a form and watching a preview, you **edit the stat block itself**: click any text to change it, and download exactly what you see.
 
@@ -55,4 +55,4 @@ Stack: React 19 + TypeScript + Vite, `html-to-image` for PNG export, self-hosted
 
 This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-Only SRD 5.1 content is used for presets and ability text. The monster data was converted from Open5e's `wotc-srd` dataset (the SRD 5.1 portion only; no third-party OGL content); the lair action and regional effect examples are original sample text. Statforge is an unofficial tool and is not affiliated with or endorsed by Wizards of the Coast.
+Only SRD 5.1 content is used for presets and ability text. The monster data was converted from Open5e's `wotc-srd` dataset (the SRD 5.1 portion only; no third-party OGL content); the lair action and regional effect examples are original sample text. D&D Statblock Generator is an unofficial tool and is not affiliated with or endorsed by Wizards of the Coast.

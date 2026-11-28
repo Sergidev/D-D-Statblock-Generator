@@ -229,7 +229,7 @@ export default function App() {
               <path d="M16 7 24.5 12v8L16 25l-8.5-5v-8Z" fill="none" stroke="#f1dfb5" strokeWidth="1.6" />
               <path d="M16 7v18M7.5 12l17 8M24.5 12l-17 8" stroke="#f1dfb5" strokeWidth="1" opacity=".6" />
             </svg>
-            <span>Statforge</span>
+            <span>D&amp;D Statblock Generator</span>
           </div>
           <div className="toolbar">
             <span className="grow" />
