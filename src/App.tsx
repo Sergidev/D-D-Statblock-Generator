@@ -278,7 +278,6 @@ export default function App() {
             <span>5e Statblock Generator</span>
           </button>
           <div className="toolbar">
-            <span className="grow" />
             {KOFI_URL && (
               <a className="btn kofi" href={KOFI_URL} target="_blank" rel="noopener noreferrer" title="Enjoying the tool? Buy me a coffee on Ko-fi">
                 <span aria-hidden>☕</span> Support
@@ -293,6 +292,8 @@ export default function App() {
             >
               {theme === 'dark' ? '☀' : '☾'}
             </button>
+            {/* left: site actions next to the title · right: file buttons */}
+            <span className="grow" />
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
             <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
             <button className="btn primary" onClick={exportImage} disabled={busy}>
