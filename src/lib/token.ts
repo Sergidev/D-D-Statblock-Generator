@@ -295,15 +295,6 @@ function band(ctx: CanvasRenderingContext2D, s: TokenSettings, size: number, r1:
   ctx.stroke()
   ctx.filter = 'none'
   ctx.restore()
-  // dark outline centred on both edges, so it also covers the anti-aliased seam of the clip
-  ctx.save()
-  ctx.lineWidth = Math.max(1.5, size * 0.0065)
-  ctx.strokeStyle = 'rgba(8,4,2,0.95)'
-  shapePath(ctx, s.shape, c, c, r1)
-  ctx.stroke()
-  shapePath(ctx, s.shape, c, c, r2)
-  ctx.stroke()
-  ctx.restore()
 }
 
 function stud(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, stops: string[]) {
@@ -385,10 +376,12 @@ export function renderToken(canvas: HTMLCanvasElement, size: number, img: HTMLIm
   ctx.save()
   shapePath(ctx, s.shape, c, c, inner + 1)
   ctx.clip()
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'
-  ctx.shadowBlur = bw * 1.2
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'
+  ctx.shadowBlur = bw * 0.9
+  ctx.shadowOffsetX = bw * 0.06
+  ctx.shadowOffsetY = bw * 0.12
   ctx.lineWidth = bw
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)'
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'
   shapePath(ctx, s.shape, c, c, inner + bw / 2)
   ctx.stroke()
   ctx.restore()
