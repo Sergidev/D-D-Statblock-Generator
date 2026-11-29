@@ -70,15 +70,15 @@ function uniqueName(name: string, existing: string[]) {
 export default function App() {
   const [saved] = useState(loadSaved)
   const history = useHistory<Monster>(() => saved?.monster ?? generalizeMonster(starterMonster()))
-  const { theme, toggle: toggleTheme } = useTheme()
+  const { theme, toggle: toggleTheme, choice: themeChoice, restore: restoreTheme } = useTheme()
   const [showTips, setShowTips] = useState(() => {
     try { return localStorage.getItem('dndsb:tips') !== 'off' } catch { return true }
   })
-  const toggleTips = () =>
-    setShowTips((v) => {
-      try { localStorage.setItem('dndsb:tips', v ? 'off' : 'on') } catch { /* storage blocked */ }
-      return !v
-    })
+  const setTips = (v: boolean) => {
+    try { localStorage.setItem('dndsb:tips', v ? 'on' : 'off') } catch { /* storage blocked */ }
+    setShowTips(v)
+  }
+  const toggleTips = () => setTips(!showTips)
   const monster = history.value
   const [format, setFormat] = useState<FormatOptions>(saved?.format ?? DEFAULT_FORMAT)
   const [token, setToken] = useState<TokenSettings>(saved?.token ?? DEFAULT_TOKEN)
@@ -89,6 +89,10 @@ export default function App() {
   const [scale, setScale] = useState(2)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
+  // Bumped on "start over" so the panels remount with a clean UI state.
+  const [resetKey, setResetKey] = useState(0)
+  const [undoReset, setUndoReset] = useState<(() => void) | null>(null)
+  const undoTimer = useRef(0)
   const t = DICTS.en
   const blockRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -229,20 +233,47 @@ export default function App() {
     if (blob) downloadBlob(blob, `${slug(monster.name)}-token.png`)
   }
 
+  /** Clicking the title: everything back to defaults, with a short-lived Undo. */
+  const startOver = () => {
+    const before = { monster, format, token, source, themeChoice, showTips, scale }
+    history.set(generalizeMonster(starterMonster()))
+    setFormat(DEFAULT_FORMAT)
+    setToken(DEFAULT_TOKEN)
+    setSource(null)
+    setScale(2)
+    setTips(true)
+    restoreTheme(null)
+    setResetKey((k) => k + 1)
+    setToast('')
+    window.clearTimeout(undoTimer.current)
+    setUndoReset(() => () => {
+      history.set(before.monster)
+      setFormat(before.format)
+      setToken(before.token)
+      setSource(before.source)
+      setScale(before.scale)
+      setTips(before.showTips)
+      restoreTheme(before.themeChoice)
+      setResetKey((k) => k + 1)
+      setUndoReset(null)
+    })
+    undoTimer.current = window.setTimeout(() => setUndoReset(null), 8000)
+  }
+
   const onTokenRender = useCallback((url: string | null) => setTokenImage(url), [])
 
   return (
     <I18nContext.Provider value={t}>
       <div className="app">
         <header className="topbar">
-          <div className="brand">
+          <button className="brand" onClick={startOver} title="Start over: reset the stat block, token and settings to defaults">
             <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
               <path d="M16 2 29 9.5v13L16 30 3 22.5v-13Z" fill="#7a1f12" />
               <path d="M16 7 24.5 12v8L16 25l-8.5-5v-8Z" fill="none" stroke="#f1dfb5" strokeWidth="1.6" />
               <path d="M16 7v18M7.5 12l17 8M24.5 12l-17 8" stroke="#f1dfb5" strokeWidth="1" opacity=".6" />
             </svg>
             <span>5e Statblock Generator</span>
-          </div>
+          </button>
           <div className="toolbar">
             <span className="grow" />
             {KOFI_URL && (
@@ -268,7 +299,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="workspace">
+        <main className="workspace" key={resetKey}>
           <aside className="side left">
             <LibraryPanel
               presets={presets}
@@ -325,7 +356,13 @@ export default function App() {
             </details>
           </aside>
         </main>
-        {toast && <div className="toast" role="status">{toast}</div>}
+        {toast && !undoReset && <div className="toast" role="status">{toast}</div>}
+        {undoReset && (
+          <div className="toast" role="status">
+            Started over with a fresh stat block.
+            <button className="toast-action" onClick={undoReset}>Undo</button>
+          </div>
+        )}
       </div>
     </I18nContext.Provider>
   )
