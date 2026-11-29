@@ -10,7 +10,8 @@ import { TipsPanel } from './components/TipsPanel'
 import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } from './data/srd'
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
-import { FEEDBACK_URL, KOFI_URL } from './config'
+import { KOFI_URL } from './config'
+import { FeedbackDialog } from './components/FeedbackDialog'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
 import { generalizeMonster, toShortcut } from './lib/template'
@@ -91,6 +92,8 @@ export default function App() {
   const [toast, setToast] = useState('')
   // Bumped on "start over" so the panels remount with a clean UI state.
   const [resetKey, setResetKey] = useState(0)
+  const [showFeedback, setShowFeedback] = useState(false)
+  const closeFeedback = useCallback(() => setShowFeedback(false), [])
   const [undoReset, setUndoReset] = useState<(() => void) | null>(null)
   const undoTimer = useRef(0)
   const t = DICTS.en
@@ -281,6 +284,7 @@ export default function App() {
                 <span aria-hidden>☕</span> Support
               </a>
             )}
+            <button className="btn ghost" onClick={() => setShowFeedback(true)} title="Report a bug or suggest an idea">Feedback</button>
             <button
               className="btn ghost icon"
               onClick={toggleTheme}
@@ -327,7 +331,7 @@ export default function App() {
             <footer className="footer">
               <p>
                 Your monsters are saved in this browser only, so use <b>Download JSON</b> to keep a backup.
-                {' '}Found a bug or have an idea? <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Tell me here</a>.
+                {' '}Found a bug or have an idea? <button className="linklike" onClick={() => setShowFeedback(true)}>Tell me here</button>.
               </p>
               <p>{t.attribution}</p>
               {KOFI_URL && (
@@ -356,6 +360,7 @@ export default function App() {
             </details>
           </aside>
         </main>
+        {showFeedback && <FeedbackDialog onClose={closeFeedback} />}
         {toast && !undoReset && <div className="toast" role="status">{toast}</div>}
         {undoReset && (
           <div className="toast" role="status">

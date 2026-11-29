@@ -1,11 +1,17 @@
-// Cloudflare Workers static-assets deploy: serves the Vite build in ./dist.
+// Cloudflare Workers deploy: serves the Vite build in ./dist and handles /api/* in worker/index.js.
 {
   "name": "d-d-statblock-generator",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   // build before upload, so deploys work even if the dashboard has no build command set
   "build": { "command": "npm run build" },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // only /api/* runs the Worker; every other request is served straight from the static assets
+    "run_worker_first": ["/api/*"]
+  },
+  // Feedback messages from the in-app form. No id: Wrangler creates the namespace on the first deploy.
+  "kv_namespaces": [{ "binding": "FEEDBACK" }]
 }
