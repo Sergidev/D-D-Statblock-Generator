@@ -37,5 +37,16 @@ export function useTheme() {
     setChosen(true)
     try { localStorage.setItem(KEY, next) } catch { /* storage blocked */ }
   }
-  return { theme, toggle }
+  /** The user's explicit choice, or null when following the browser. */
+  const choice: Theme | null = chosen ? theme : null
+  /** Set an explicit theme, or null to go back to following the browser. */
+  const restore = (next: Theme | null) => {
+    try {
+      if (next) localStorage.setItem(KEY, next)
+      else localStorage.removeItem(KEY)
+    } catch { /* storage blocked */ }
+    setChosen(!!next)
+    setTheme(next ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  }
+  return { theme, toggle, choice, restore }
 }
