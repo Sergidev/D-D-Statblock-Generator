@@ -10,7 +10,7 @@ import { TipsPanel } from './components/TipsPanel'
 import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } from './data/srd'
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
-import { KOFI_URL } from './config'
+import { FEEDBACK_URL, KOFI_URL } from './config'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
 import { generalizeMonster, toShortcut } from './lib/template'
@@ -241,7 +241,7 @@ export default function App() {
               <path d="M16 7 24.5 12v8L16 25l-8.5-5v-8Z" fill="none" stroke="#f1dfb5" strokeWidth="1.6" />
               <path d="M16 7v18M7.5 12l17 8M24.5 12l-17 8" stroke="#f1dfb5" strokeWidth="1" opacity=".6" />
             </svg>
-            <span>D&amp;D Statblock Generator</span>
+            <span>5e Statblock Generator</span>
           </div>
           <div className="toolbar">
             <span className="grow" />
@@ -294,6 +294,10 @@ export default function App() {
               <StatBlock ref={blockRef} monster={monster} image={tokenImage} format={format} onChange={history.set} />
             </div>
             <footer className="footer">
+              <p>
+                Your monsters are saved in this browser only, so use <b>Download JSON</b> to keep a backup.
+                {' '}Found a bug or have an idea? <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Tell me here</a>.
+              </p>
               <p>{t.attribution}</p>
               {KOFI_URL && (
                 <p>
