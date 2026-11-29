@@ -212,7 +212,7 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
             />
           ))}
         </div>
-      {f.bars && <div className="sb-bar" />}
+      {f.bars && <div className="sb-bar sb-bar-bottom" />}
     </div>
     </TemplateContext.Provider>
   )
