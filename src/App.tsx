@@ -10,6 +10,7 @@ import { TipsPanel } from './components/TipsPanel'
 import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } from './data/srd'
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
+import { KOFI_URL } from './config'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
 import { generalizeMonster, toShortcut } from './lib/template'
@@ -244,6 +245,11 @@ export default function App() {
           </div>
           <div className="toolbar">
             <span className="grow" />
+            {KOFI_URL && (
+              <a className="btn kofi" href={KOFI_URL} target="_blank" rel="noopener noreferrer" title="Enjoying the tool? Buy me a coffee on Ko-fi">
+                <span aria-hidden>☕</span> Support
+              </a>
+            )}
             <button
               className="btn ghost icon"
               onClick={toggleTheme}
@@ -289,6 +295,11 @@ export default function App() {
             </div>
             <footer className="footer">
               <p>{t.attribution}</p>
+              {KOFI_URL && (
+                <p>
+                  Free to use. If it helps your table, you can <a href={KOFI_URL} target="_blank" rel="noopener noreferrer">buy me a coffee on Ko‑fi</a>.
+                </p>
+              )}
             </footer>
           </section>
           <aside className="side right">
