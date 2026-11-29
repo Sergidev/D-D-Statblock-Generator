@@ -33,6 +33,12 @@
   background-size: 100% 100%, 256px 100%;
   border: 1px solid #000;
 }
+/* Mirror the sheen on the bottom bar so both bars meet the parchment with the same edge and look identical. */
+.sb-bar-bottom {
+  background-image:
+    linear-gradient(rgba(0, 0, 0, .28), rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .45)),
+    url('./bar-texture.png');
+}
 .sb-body { padding: 10px 16px 12px; }
 .sb-body.cols-2 { column-count: 2; column-gap: 28px; column-fill: balance; }
 .sb-block, .sb-entry, .sb-ability, .sb-line { break-inside: avoid; }
