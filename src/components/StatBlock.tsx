@@ -88,6 +88,12 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
 
   const missingProps = PROP_ORDER.filter((k) => m.props[k] === undefined)
 
+  // Blocks that can start the right column, in reading order: section titles and entries.
+  const blockOrder = m.sections.flatMap((s) => [...(s.kind !== 'traits' ? [s.id] : []), ...s.entries.map((e) => e.id)])
+  const manualBreak = f.columns === 2 && m.columnBreak && blockOrder.includes(m.columnBreak) ? m.columnBreak : null
+  // Which blocks currently sit in the right column (measured), so each shows the right arrow.
+  const [rightIds, setRightIds] = useState<string>('')
+
   // In two-column layout, hide a separator rule that lands at the very top of the second column.
   const bodyRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -96,7 +102,13 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
     const fix = () => {
       const rules = Array.from(body.querySelectorAll(':scope > .sb-rule'))
       rules.forEach((r) => r.classList.remove('col-start'))
-      if (f.columns !== 2) return
+      if (f.columns !== 2) return setRightIds('')
+      const mid0 = body.getBoundingClientRect().left + body.clientWidth / 2
+      const right = Array.from(body.querySelectorAll<HTMLElement>(':scope > [data-blk]'))
+        .filter((el) => el.getBoundingClientRect().left > mid0)
+        .map((el) => el.dataset.blk)
+        .join(' ')
+      setRightIds((prev) => (prev === right ? prev : right))
       const box = body.getBoundingClientRect()
       const top = box.top + parseFloat(getComputedStyle(body).paddingTop)
       const mid = box.left + box.width / 2
@@ -111,6 +123,24 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
     ro.observe(body)
     return () => ro.disconnect()
   })
+
+  const rightSet = new Set(rightIds.split(' ').filter(Boolean))
+  /** ← / → buttons that move a block (and what follows or precedes it) to the other column. */
+  const columnButtons = (id: string) => {
+    if (f.columns !== 2) return null
+    const i = blockOrder.indexOf(id)
+    const inRight = rightSet.has(id)
+    return (
+      <>
+        {inRight ? (
+          <button title={t.toLeft} disabled={i === blockOrder.length - 1} onClick={() => set({ columnBreak: blockOrder[i + 1] })}>←</button>
+        ) : (
+          <button title={t.toRight} onClick={() => set({ columnBreak: id })}>→</button>
+        )}
+        {manualBreak === id && <button title={t.autoColumns} onClick={() => set({ columnBreak: undefined })}>↺</button>}
+      </>
+    )
+  }
 
   return (
     <TemplateContext.Provider value={(text: string) => renderTemplate(text, m)}>
@@ -209,6 +239,8 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
               onUpdate={(fn) => updateSection(s.id, fn)}
               onEntry={(eid, patch) => updateEntry(s.id, eid, patch)}
               onMove={(i, d) => moveEntry(s.id, i, d)}
+              columnButtons={columnButtons}
+              breakId={manualBreak}
             />
           ))}
         </div>
@@ -274,12 +306,17 @@ function SectionView({
   onUpdate,
   onEntry,
   onMove,
+  columnButtons,
+  breakId,
 }: {
   section: Section
   onUpdate: (fn: (s: Section) => Section | null) => void
   onEntry: (eid: string, patch: Partial<Entry>) => void
   onMove: (idx: number, dir: -1 | 1) => void
+  columnButtons: (id: string) => ReactNode
+  breakId: string | null
 }) {
+  const brk = (id: string) => (id === breakId ? ' col-break' : '')
   const t = useT()
   const bulleted = isBulleted(s.kind)
   const addEntry = () =>
@@ -289,6 +326,7 @@ function SectionView({
     <Controls>
       <button title={t.moveUp} disabled={i === 0} onClick={() => onMove(i, -1)}>↑</button>
       <button title={t.moveDown} disabled={i === s.entries.length - 1} onClick={() => onMove(i, 1)}>↓</button>
+      {columnButtons(e.id)}
       <button
         title={t.duplicate}
         onClick={() =>
@@ -307,9 +345,10 @@ function SectionView({
   return (
     <>
       {s.kind !== 'traits' && (
-        <h3 className="sb-section-title sb-block">
+        <h3 className={`sb-section-title sb-block${brk(s.id)}`} data-blk={s.id}>
           <Editable value={s.title} onChange={(title) => onUpdate((sec) => ({ ...sec, title }))} />
           <Controls>
+            {columnButtons(s.id)}
             <button title={t.addEntry} onClick={addEntry}>＋</button>
             <button title={t.removeSection} onClick={() => onUpdate(() => null)}>✕</button>
           </Controls>
@@ -322,7 +361,7 @@ function SectionView({
       )}
       {s.entries.map((e, i) =>
         bulleted ? (
-          <div key={e.id} className="sb-entry sb-bullet sb-block">
+          <div key={e.id} className={`sb-entry sb-bullet sb-block${brk(e.id)}`} data-blk={e.id}>
             {entryControls(e, i)}
             {e.name && (
               <>
@@ -334,7 +373,7 @@ function SectionView({
             <Editable value={e.text} multiline rich onChange={(text) => onEntry(e.id, { text })} />
           </div>
         ) : (
-          <p key={e.id} className="sb-entry sb-block">
+          <p key={e.id} className={`sb-entry sb-block${brk(e.id)}`} data-blk={e.id}>
             {entryControls(e, i)}
             <span className="sb-entry-name">
               <Editable value={e.name} placeholder="Name" onChange={(name) => onEntry(e.id, { name })} />

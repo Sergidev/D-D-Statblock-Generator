@@ -60,6 +60,8 @@
 .sb-image .sb-controls { top: 0; right: 0; }
 
 .sb-rule.col-start { display: none; }
+/* Column break chosen by the user: everything from here on goes to the right column. */
+.cols-2 > .col-break { break-before: column; margin-top: 0; }
 .sb-rule { display: block; width: 100%; height: 5px; margin: 6px 0; fill: var(--sb-accent); break-inside: avoid; break-after: avoid; }
 .sb-line { color: var(--sb-accent); margin: 2px 0; }
 .sb-line .sf-edit { color: var(--sb-text); }

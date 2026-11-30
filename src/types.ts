@@ -52,6 +52,8 @@ export interface Monster {
   cr: string
   image?: string // data URL (token)
   sections: Section[]
+  /** Two columns: id of the section or entry that starts the right column (unset = automatic). */
+  columnBreak?: string
 }
 
 export interface FormatOptions {
