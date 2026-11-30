@@ -9,7 +9,7 @@
 // Any of the numeric ones accept a trailing modifier: [3D6 + 1], [STR ATK - 2], [WIS SAVE + 3].
 import { createContext, useContext } from 'react'
 import type { AbilityKey, Monster } from '../types'
-import { mod, profBonus } from './util'
+import { mod, monsterProf } from './util'
 
 const ABILS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA']
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`)
@@ -29,7 +29,7 @@ const TOKEN = /\[\s*(MON|STR|DEX|CON|INT|WIS|CHA|\d+\s*D\s*\d+)(?:\s+(ATK|EXP|SA
 
 export function renderTemplate(text: string, m: Monster): string {
   if (!text.includes('[')) return text
-  const prof = profBonus(m.cr)
+  const prof = monsterProf(m)
   return text.replace(TOKEN, (whole, a: string, b: string | undefined, sign: string | undefined, num: string | undefined, offset: number) => {
     const head = a.toUpperCase().replace(/\s+/g, '')
     const tail = b?.toUpperCase().replace(/\s+/g, '')

@@ -38,6 +38,8 @@ export const xpFor = (cr: string): number | undefined => {
   return undefined
 }
 export const profBonus = (cr: string) => Math.max(2, Math.floor((Math.max(crToNumber(cr), 1) - 1) / 4) + 2)
+/** The monster's proficiency bonus: the hand-set one if any, else the one its CR gives. */
+export const monsterProf = (m: { cr: string; profBonus?: number }) => m.profBonus ?? profBonus(m.cr)
 
 export const challengeText = (cr: string) => {
   const xp = xpFor(cr)

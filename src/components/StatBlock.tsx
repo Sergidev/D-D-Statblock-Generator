@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import type { AbilityKey, Entry, FormatOptions, Monster, OptionalProp, Section } from '../types'
 import { ABILITY_KEYS } from '../types'
 import { Editable } from './Editable'
-import { challengeText, fmtMod, mod, isBulleted, newEntry, profBonus, uid } from '../lib/util'
+import { challengeText, fmtMod, mod, isBulleted, monsterProf, newEntry, profBonus, uid } from '../lib/util'
+
+const fmtSigned = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 import { fontCss, BODY_FONTS, HEADING_FONTS } from '../fonts'
 import { useT } from '../i18n'
 import { renderTemplate, TemplateContext } from '../lib/template'
@@ -222,7 +224,25 @@ export const StatBlock = forwardRef<HTMLDivElement, Props>(function StatBlock({ 
             <Line label="Challenge">
               <Editable value={m.cr} onChange={(cr) => set({ cr })} display={challengeText(m.cr)} />
             </Line>
-            {f.showProfBonus && <Line label="Proficiency Bonus">+{profBonus(m.cr)}</Line>}
+            {f.showProfBonus && (
+              <Line
+                label="Proficiency Bonus"
+                picker={
+                  m.profBonus !== undefined && (
+                    <button className="sb-remove-line no-export" title={t.profFromCr} onClick={() => set({ profBonus: undefined })}>↺</button>
+                  )
+                }
+              >
+                <Editable
+                  value={fmtSigned(monsterProf(m))}
+                  onChange={(v) => {
+                    const n = parseInt(v.replace(/−/g, '-').replace(/[^\d-]/g, ''), 10)
+                    // Empty, or the CR's own value, goes back to following the CR.
+                    set({ profBonus: Number.isNaN(n) || n === profBonus(m.cr) ? undefined : Math.max(-9, Math.min(99, n)) })
+                  }}
+                />
+              </Line>
+            )}
             {missingProps.length > 0 && (
               <AddPropMenu
                 label={t.addProp}

@@ -50,6 +50,8 @@ export interface Monster {
   senses: string
   languages: string
   cr: string
+  /** Hand-set proficiency bonus; unset = from the CR. */
+  profBonus?: number
   image?: string // data URL (token)
   sections: Section[]
   /** Two columns: id of the section or entry that starts the right column (unset = automatic). */
