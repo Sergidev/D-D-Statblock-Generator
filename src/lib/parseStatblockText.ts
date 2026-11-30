@@ -156,7 +156,11 @@ export function parseStatblockText(raw: string): RawMonster {
   const firstStat = Math.min(...[acIdx, hpIdx, speedIdx].filter((i) => i >= 0))
   const metaIdx = lines.slice(0, firstStat).findIndex((l) => new RegExp(`^(${SIZES})\\b`, 'i').test(l))
   const nameIdx = metaIdx > 0 ? metaIdx - 1 : firstStat > 0 ? firstStat - 1 : -1
-  const nameLine = nameIdx >= 0 && nameIdx !== metaIdx ? lines[nameIdx] : 'Monster'
+  let nameLine = nameIdx >= 0 && nameIdx !== metaIdx ? lines[nameIdx] : 'Monster'
+  // Long names wrap: "DELBAN, STAR OF ICE AND" / "HATE". Join an all-caps line above that ends mid-phrase.
+  const above = nameIdx > 0 ? lines[nameIdx - 1] : ''
+  if (above && /^[A-Z][A-Z'’ ,-]+$/.test(above) && /^[A-Z'’ ,-]+$/.test(nameLine) && /\b(OF|AND|THE|,)$|,$/.test(above.trim()))
+    nameLine = `${above.trim()} ${nameLine}`
   const name = fixCase(nameLine.replace(/[^A-Za-z'’ ,-]/g, '').trim()) || 'Monster'
   const meta = metaIdx >= 0 ? lines[metaIdx] : 'Medium creature, unaligned'
 

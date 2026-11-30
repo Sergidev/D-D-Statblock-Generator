@@ -202,14 +202,39 @@ export default function App() {
     })
   }
 
+  /**
+   * Hiding the editor controls (empty lines, "+ Add" rows) for the export makes the block shorter,
+   * and CSS column balancing would then pick a different break than the one on screen (an entry
+   * jumps columns). Call this while the controls are still visible: it forces a column break
+   * before whatever starts the second column on screen. Returns a function that undoes it.
+   */
+  const pinColumns = (node: HTMLElement) => {
+    const body = node.querySelector<HTMLElement>('.sb-body.cols-2')
+    if (!body) return () => {}
+    const mid = body.getBoundingClientRect().left + body.clientWidth / 2
+    const second = Array.from(body.children).find(
+      (c) => !c.classList.contains('no-export') && c.getBoundingClientRect().left > mid,
+    ) as HTMLElement | undefined
+    if (!second) return () => {}
+    // A forced break keeps the element's top margin, which the screen drops at a column top.
+    const margin = second.style.marginTop
+    second.style.setProperty('break-before', 'column')
+    second.style.marginTop = '0'
+    return () => {
+      second.style.removeProperty('break-before')
+      second.style.marginTop = margin
+    }
+  }
+
   const exportImage = async () => {
     const node = blockRef.current
     if (!node) return
     ;(document.activeElement as HTMLElement | null)?.blur()
     setBusy(true)
+    await document.fonts.ready
+    const cleanup = pinColumns(node)
     node.classList.add('exporting')
     try {
-      await document.fonts.ready
       // Whole-pixel size so the bitmap has no partially covered (semi-transparent) edge rows.
       const width = Math.floor(node.offsetWidth)
       const height = Math.floor(node.offsetHeight)
@@ -229,6 +254,7 @@ export default function App() {
       console.error(err)
       flash(String(err))
     } finally {
+      cleanup()
       node.classList.remove('exporting')
       setBusy(false)
     }
