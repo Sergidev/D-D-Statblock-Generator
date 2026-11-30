@@ -282,9 +282,11 @@ export default function App() {
 
   /** Foundry VTT: a dnd5e NPC actor file for "Import Data". */
   const exportFoundry = () => {
-    const data = toFoundry(monster)
-    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `fvtt-${slug(monster.name)}.json`)
-    flash('Saved for Foundry VTT. In Foundry, create an NPC, right-click it, choose Import Data and pick this file.', 7000)
+    const { actor, report } = toFoundry(monster)
+    downloadBlob(new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' }), `fvtt-${slug(monster.name)}.json`)
+    const rolls = report.rollable ? `${report.rollable} ${report.rollable === 1 ? 'ability rolls' : 'abilities roll'} in Foundry. ` : ''
+    const check = report.textOnly.length ? `Kept as text, finish by hand: ${report.textOnly.join(', ')}. ` : ''
+    flash(`Saved for Foundry VTT. ${rolls}${check}In Foundry, create an NPC, right-click it in the Actors list, choose Import Data and pick this file.`, 10000)
   }
 
   /** The Homebrewery: copy a V3 monster block to paste into a brew. */
@@ -384,15 +386,16 @@ export default function App() {
               <span className="beta">beta</span>
             </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
-            <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
             <ExportMenu
-              onFoundry={exportFoundry}
-              onHomebrewery={copyHomebrewery}
+              label={busy ? t.exporting : t.export}
+              items={[
+                { label: `${t.downloadImage} (${format.exportType.toUpperCase()})`, hint: t.exportImageHint, onPick: exportImage, disabled: busy },
+                { label: `${t.downloadToken} (PNG)`, hint: t.exportTokenHint, onPick: downloadToken },
+                { label: t.saveJson, hint: t.exportJsonHint, onPick: saveJson },
+                { label: 'Foundry VTT', hint: t.exportFoundryHint, onPick: exportFoundry },
+                { label: 'The Homebrewery', hint: t.exportHbHint, onPick: copyHomebrewery },
+              ]}
             />
-            <button className="btn primary" onClick={exportImage} disabled={busy}>
-              {busy ? t.exporting : `${t.downloadImage} (${format.exportType.toUpperCase()})`}
-            </button>
-            <button className="btn primary" onClick={downloadToken}>{t.downloadToken} (PNG)</button>
             <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => { readImage(e.target.files?.[0]); e.target.value = '' }} />
             <input ref={fileRef} type="file" accept="application/json,.json,.monster" hidden onChange={(e) => { loadJson(e.target.files?.[0]); e.target.value = '' }} />
           </div>
