@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toJpeg, toPng } from 'html-to-image'
+import { domToJpeg, domToPng } from 'modern-screenshot'
 import './fonts'
 import './App.css'
 import { StatBlock } from './components/StatBlock'
@@ -216,15 +216,14 @@ export default function App() {
       const opts = {
         width,
         height,
-        pixelRatio: scale,
-        cacheBust: true,
+        scale,
         style: { margin: '0', boxShadow: 'none' },
         filter: (n: Node) => !(n instanceof HTMLElement && n.classList.contains('no-export')),
       }
       const jpg = format.exportType === 'jpg'
       const url = jpg
-        ? await toJpeg(node, { ...opts, quality: 0.95, backgroundColor: BG_FILL[format.background] })
-        : await toPng(node, opts)
+        ? await domToJpeg(node, { ...opts, quality: 0.95, backgroundColor: BG_FILL[format.background] })
+        : await domToPng(node, opts)
       downloadDataUrl(url, `${slug(monster.name)}.${jpg ? 'jpg' : 'png'}`)
     } catch (err) {
       console.error(err)
