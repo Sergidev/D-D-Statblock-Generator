@@ -7,7 +7,7 @@ import { FormatPanel } from './components/FormatPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
 import { TipsPanel } from './components/TipsPanel'
-import { blankMonster, buildMonster, loadSrd, starterMonster, type RawMonster } from './data/srd'
+import { blankMonster, buildMonster, loadPresetIndex, loadSrdLibrary, starterMonster, type PresetRef, type RawMonster } from './data/srd'
 import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
 import { KOFI_URL } from './config'
@@ -85,7 +85,7 @@ export default function App() {
   const [token, setToken] = useState<TokenSettings>(saved?.token ?? DEFAULT_TOKEN)
   const [source, setSource] = useState<string | null>(saved?.source ?? null)
   const [tokenImage, setTokenImage] = useState<string | null>(null)
-  const [presets, setPresets] = useState<RawMonster[] | null>(null)
+  const [presets, setPresets] = useState<PresetRef[] | null>(null)
   const [library, setLibrary] = useState<Library | null>(null)
   const [scale, setScale] = useState(2)
   const [busy, setBusy] = useState(false)
@@ -101,10 +101,8 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    loadSrd().then((d) => {
-      setPresets(d.monsters)
-      setLibrary(mergeLibrary(d.library))
-    })
+    loadPresetIndex().then(setPresets)
+    loadSrdLibrary().then((l) => setLibrary(mergeLibrary(l)))
   }, [])
 
   useEffect(() => {
@@ -334,7 +332,10 @@ export default function App() {
                 Your monsters are saved in this browser only, so use <b>Download JSON</b> to keep a backup.
                 {' '}Found a bug or have an idea? <button className="linklike" onClick={() => setShowFeedback(true)}>Tell me here</button>.
               </p>
-              <p>{t.attribution}</p>
+              <p>
+                {t.attribution} Other preset monsters come from the SRD 5.2 and the Black Flag Reference Document (CC BY 4.0) and from Open Game Content
+                under the OGL 1.0a. See <a href="/licenses.html">licenses and credits</a>.
+              </p>
               {KOFI_URL && (
                 <p>
                   Free to use. If it helps your table, you can <a href={KOFI_URL} target="_blank" rel="noopener noreferrer">buy me a coffee on Ko‑fi</a>.
