@@ -15,6 +15,7 @@ import { FeedbackDialog } from './components/FeedbackDialog'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
 import { generalizeMonster, toShortcut } from './lib/template'
+import { fromStatblock5e, isStatblock5e } from './lib/importMonster'
 import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
 import { useTheme } from './lib/useTheme'
@@ -36,6 +37,9 @@ interface Saved {
 }
 
 function parseSave(data: Partial<SaveFile> & Partial<Monster>): Saved {
+  if (isStatblock5e(data)) {
+    return { monster: generalizeMonster(fromStatblock5e(data as Record<string, unknown>)), format: DEFAULT_FORMAT, token: DEFAULT_TOKEN, source: null }
+  }
   const m = (data.monster ?? data) as Monster
   if (!m || typeof m.name !== 'string' || !Array.isArray(m.sections)) throw new Error('bad file')
   const token = (data.token?.settings ?? {}) as Partial<TokenSettings>
@@ -300,7 +304,7 @@ export default function App() {
               {busy ? t.exporting : `${t.downloadImage} (${format.exportType.toUpperCase()})`}
             </button>
             <button className="btn primary" onClick={downloadToken}>{t.downloadToken} (PNG)</button>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { loadJson(e.target.files?.[0]); e.target.value = '' }} />
+            <input ref={fileRef} type="file" accept="application/json,.json,.monster" hidden onChange={(e) => { loadJson(e.target.files?.[0]); e.target.value = '' }} />
           </div>
         </header>
 
