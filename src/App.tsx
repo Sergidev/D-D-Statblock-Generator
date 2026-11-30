@@ -148,13 +148,26 @@ export default function App() {
 
   const [reading, setReading] = useState<number | null>(null)
   const imageRef = useRef<HTMLInputElement>(null)
+  /**
+   * Loading a file, an image or a preset swaps the monster but keeps the layout choices the user
+   * already made: proper name, columns, proficiency bonus, text size and width.
+   */
+  const keepLayout = (m: Monster): Monster => ({ ...m, properName: monster.properName })
+  const keepFormat = (f: FormatOptions): FormatOptions => ({
+    ...f,
+    columns: format.columns,
+    showProfBonus: format.showProfBonus,
+    fontSize: format.fontSize,
+    width: format.width,
+  })
+
   const readImage = async (file?: File) => {
     if (!file || reading !== null) return
     setReading(0)
     try {
       const raw = await readStatblockImage(file, (p) => setReading(Math.round(p * 100)))
       if (presets) raw.name = closestName(raw.name, presets.map((p) => p.name))
-      const m = generalizeMonster(buildMonster(raw))
+      const m = keepLayout(generalizeMonster(buildMonster(raw)))
       history.set(m)
       flash(`Read ${m.name} from the image. Check the numbers, this is a beta. Ctrl+Z to undo.`, 6000)
     } catch (e) {
@@ -170,7 +183,7 @@ export default function App() {
   }
 
   const applyPreset = (raw: RawMonster | null) => {
-    const m = raw ? generalizeMonster(buildMonster(raw)) : blankMonster()
+    const m = keepLayout(raw ? generalizeMonster(buildMonster(raw)) : blankMonster())
     history.set(m)
     flash(t.loadedPreset.replace('{name}', m.name))
   }
@@ -269,8 +282,8 @@ export default function App() {
     if (!file) return
     try {
       const s = parseSave(JSON.parse(await file.text()))
-      history.set(s.monster)
-      setFormat(s.format)
+      history.set(keepLayout(s.monster))
+      setFormat(keepFormat(s.format))
       setToken(s.token)
       if (s.source) setSource(s.source)
     } catch {
