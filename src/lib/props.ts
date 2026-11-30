@@ -1,6 +1,6 @@
 // Data and helpers for the stat-line pickers (saves, skills, damage, conditions, senses, languages).
 import type { AbilityKey, Monster } from '../types'
-import { mod, profBonus } from './util'
+import { mod, monsterProf } from './util'
 
 export const SAVE_ABILS: { key: AbilityKey; label: string }[] = [
   { key: 'str', label: 'Str' },
@@ -79,7 +79,7 @@ export function profOf(value: string, name: string, m?: Monster, abil?: AbilityK
   const n = /([+\-−])\s*(\d+)\s*$/.exec(it)
   if (n && m && abil && !/\bATK\b/i.test(it)) {
     const bonus = (n[1] === '+' ? 1 : -1) * Number(n[2])
-    if (bonus >= mod(m.abilities[abil]) + 2 * profBonus(m.cr)) return 2
+    if (bonus >= mod(m.abilities[abil]) + 2 * monsterProf(m)) return 2
   }
   return 1
 }
@@ -102,7 +102,7 @@ export function setProf(value: string, order: { name: string; abil: AbilityKey }
 export const SAVE_ORDER = SAVE_ABILS.map((s) => ({ name: s.label, abil: s.key }))
 
 export function bonusFor(m: Monster, abil: AbilityKey, level: Prof) {
-  return mod(m.abilities[abil]) + level * profBonus(m.cr)
+  return mod(m.abilities[abil]) + level * monsterProf(m)
 }
 
 // ---- Generic toggle list (conditions, languages, simple senses)
@@ -163,8 +163,8 @@ export function passivePerception(m: Monster) {
   const items = splitList(m.props.skills ?? '')
   const it = items.find((x) => norm(x).startsWith('perception '))
   if (!it) return 10 + mod(m.abilities.wis)
-  if (/\bEXP\b/i.test(it)) return 10 + mod(m.abilities.wis) + 2 * profBonus(m.cr)
-  if (/\bATK\b/i.test(it)) return 10 + mod(m.abilities.wis) + profBonus(m.cr)
+  if (/\bEXP\b/i.test(it)) return 10 + mod(m.abilities.wis) + 2 * monsterProf(m)
+  if (/\bATK\b/i.test(it)) return 10 + mod(m.abilities.wis) + monsterProf(m)
   const n = /([+\-−])\s*(\d+)/.exec(it)
   return n ? 10 + (n[1] === '+' ? 1 : -1) * Number(n[2]) : 10 + mod(m.abilities.wis)
 }
