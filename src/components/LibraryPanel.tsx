@@ -11,6 +11,8 @@ interface Props {
   activeSections: Set<SectionKind>
   currentName: string
   onPreset: (m: RawMonster | null) => void
+  reading: number | null
+  onReadImage: () => void
   onInsert: (kind: LibKind, e: LibEntry) => void
   onToggleSection: (kind: SectionKind) => void
   shortName: string
@@ -21,7 +23,7 @@ interface Props {
 const KINDS: LibKind[] = ['traits', 'actions', 'reactions', 'legendary']
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
-export function LibraryPanel({ presets, library, activeSections, currentName, onPreset, onInsert, onToggleSection, shortName, properName, onRename }: Props) {
+export function LibraryPanel({ presets, library, activeSections, currentName, onPreset, reading, onReadImage, onInsert, onToggleSection, shortName, properName, onRename }: Props) {
   const t = useT()
   const [pq, setPq] = useState('')
   const [lq, setLq] = useState('')
@@ -80,6 +82,11 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
           </div>
         )}
       </div>
+
+      <button className="btn read-image" onClick={onReadImage} disabled={reading !== null} title="Upload a picture of a stat block and the app will try to read it">
+        {reading === null ? 'Read from image' : `Reading… ${reading}%`}
+        <span className="beta">beta</span>
+      </button>
 
       <label className="field rename">
         <span>Refer to it in texts as</span>

@@ -17,6 +17,7 @@ import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds }
 import { generalizeMonster, toShortcut } from './lib/template'
 import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
+import { closestName, NotAStatblockError, readStatblockImage } from './lib/readImage'
 import { useTheme } from './lib/useTheme'
 import { DICTS, I18nContext } from './i18n'
 
@@ -138,9 +139,32 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [history])
 
-  const flash = (msg: string) => {
+  const flash = (msg: string, ms = 2600) => {
     setToast(msg)
-    window.setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2600)
+    window.setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), ms)
+  }
+
+  const [reading, setReading] = useState<number | null>(null)
+  const imageRef = useRef<HTMLInputElement>(null)
+  const readImage = async (file?: File) => {
+    if (!file || reading !== null) return
+    setReading(0)
+    try {
+      const raw = await readStatblockImage(file, (p) => setReading(Math.round(p * 100)))
+      if (presets) raw.name = closestName(raw.name, presets.map((p) => p.name))
+      const m = generalizeMonster(buildMonster(raw))
+      history.set(m)
+      flash(`Read ${m.name} from the image. Check the numbers, this is a beta. Ctrl+Z to undo.`, 6000)
+    } catch (e) {
+      flash(
+        e instanceof NotAStatblockError
+          ? "That image doesn't look like a stat block. Try a clear, straight screenshot of one."
+          : "Couldn't read that image. Please try again.",
+        6000,
+      )
+    } finally {
+      setReading(null)
+    }
   }
 
   const applyPreset = (raw: RawMonster | null) => {
@@ -300,6 +324,7 @@ export default function App() {
               {busy ? t.exporting : `${t.downloadImage} (${format.exportType.toUpperCase()})`}
             </button>
             <button className="btn primary" onClick={downloadToken}>{t.downloadToken} (PNG)</button>
+            <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => { readImage(e.target.files?.[0]); e.target.value = '' }} />
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { loadJson(e.target.files?.[0]); e.target.value = '' }} />
           </div>
         </header>
@@ -312,6 +337,8 @@ export default function App() {
               activeSections={activeSections}
               currentName={monster.name}
               onPreset={applyPreset}
+              reading={reading}
+              onReadImage={() => imageRef.current?.click()}
               onInsert={insert}
               onToggleSection={toggleSection}
               shortName={monster.shortName ?? ''}
