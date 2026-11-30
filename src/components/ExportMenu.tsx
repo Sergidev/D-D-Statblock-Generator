@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** "Export ▾": stat block exports for other tools. */
-export function ExportMenu({ onFoundry, onHomebrewery }: { onFoundry: () => void; onHomebrewery: () => void }) {
+export interface ExportItem {
+  label: string
+  hint: string
+  onPick: () => void
+  disabled?: boolean
+}
+
+/** "Export ▾": every download in one menu (image, token, JSON, Foundry VTT, The Homebrewery). */
+export function ExportMenu({ label, items }: { label: string; items: ExportItem[] }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -23,19 +30,17 @@ export function ExportMenu({ onFoundry, onHomebrewery }: { onFoundry: () => void
   }
   return (
     <div className="export-menu-wrap" ref={ref}>
-      <button className={`btn ghost ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
-        Export ▾
+      <button className={`btn primary ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        {label} ▾
       </button>
       {open && (
         <div className="prop-menu export-menu" role="menu">
-          <button role="menuitem" onClick={pick(onFoundry)}>
-            <b>Foundry VTT</b>
-            <span>Download a file to import as an NPC</span>
-          </button>
-          <button role="menuitem" onClick={pick(onHomebrewery)}>
-            <b>The Homebrewery</b>
-            <span>Copy a styled monster block to paste in your brew</span>
-          </button>
+          {items.map((it) => (
+            <button key={it.label} role="menuitem" onClick={pick(it.onPick)} disabled={it.disabled}>
+              <b>{it.label}</b>
+              <span>{it.hint}</span>
+            </button>
+          ))}
         </div>
       )}
     </div>
