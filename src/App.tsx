@@ -320,6 +320,10 @@ export default function App() {
             </button>
             {/* left: site actions next to the title · right: file buttons */}
             <span className="grow" />
+            <button className="btn ghost load-image" onClick={() => imageRef.current?.click()} disabled={reading !== null} title="Upload a picture of a stat block and the app will try to read it">
+              {reading === null ? 'Load from image' : `Reading… ${reading}%`}
+              <span className="beta">beta</span>
+            </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
             <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
             <button className="btn primary" onClick={exportImage} disabled={busy}>
@@ -339,8 +343,6 @@ export default function App() {
               activeSections={activeSections}
               currentName={monster.name}
               onPreset={applyPreset}
-              reading={reading}
-              onReadImage={() => imageRef.current?.click()}
               onInsert={insert}
               onToggleSection={toggleSection}
               shortName={monster.shortName ?? ''}
