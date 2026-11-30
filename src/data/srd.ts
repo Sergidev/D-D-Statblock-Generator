@@ -1,5 +1,6 @@
-// SRD 5.1 monsters (CC-BY-4.0), converted from Open5e's "wotc-srd" dataset.
-// Loaded lazily so the first paint doesn't wait for ~500 KB of JSON.
+// Preset monsters, all open-licensed (see public/licenses.html), converted from Open5e data by
+// scripts/build-monsters.py. A small index is loaded for the picker; each book's stat blocks are a
+// separate chunk fetched only when one of its monsters is picked.
 import type { Monster, Section } from '../types'
 import { DEFAULT_TITLES, uid } from '../lib/util'
 import type { Library } from './library'
@@ -7,18 +8,68 @@ import type { Library } from './library'
 type RawSection = Omit<Section, 'id' | 'title' | 'entries'> & { entries: { name: string; text: string }[] }
 export type RawMonster = Omit<Monster, 'sections'> & { sections: RawSection[] }
 
-export interface SrdData {
-  monsters: RawMonster[]
-  library: Library
+export type SourceId = 'srd51' | 'srd52' | 'tob' | 'tob2' | 'tob3' | 'cc' | 'a5emm' | 'bfrd'
+
+export interface SourceInfo {
+  id: SourceId
+  label: string
+  short: string
 }
 
-let cache: Promise<SrdData> | null = null
-export function loadSrd(): Promise<SrdData> {
-  cache ??= Promise.all([import('./srd-monsters.json'), import('./srd-library.json')]).then(([m, l]) => ({
-    monsters: m.default as unknown as RawMonster[],
-    library: l.default as unknown as Library,
-  }))
-  return cache
+export const SOURCES: SourceInfo[] = [
+  { id: 'srd51', label: 'SRD 5.1 (2014 rules)', short: 'SRD 5.1' },
+  { id: 'srd52', label: 'SRD 5.2 (2024 rules)', short: 'SRD 5.2' },
+  { id: 'tob', label: 'Tome of Beasts', short: 'ToB' },
+  { id: 'tob2', label: 'Tome of Beasts 2', short: 'ToB2' },
+  { id: 'tob3', label: 'Tome of Beasts 3', short: 'ToB3' },
+  { id: 'cc', label: 'Creature Codex', short: 'CC' },
+  { id: 'a5emm', label: 'Level Up A5E Monstrous Menagerie', short: 'A5E' },
+  { id: 'bfrd', label: 'Black Flag Reference Document', short: 'BFRD' },
+]
+export const SOURCE_BY_ID = Object.fromEntries(SOURCES.map((s) => [s.id, s])) as Record<SourceId, SourceInfo>
+
+const CHUNKS: Record<SourceId, () => Promise<{ default: unknown }>> = {
+  srd51: () => import('./monsters/srd51.json'),
+  srd52: () => import('./monsters/srd52.json'),
+  tob: () => import('./monsters/tob.json'),
+  tob2: () => import('./monsters/tob2.json'),
+  tob3: () => import('./monsters/tob3.json'),
+  cc: () => import('./monsters/cc.json'),
+  a5emm: () => import('./monsters/a5emm.json'),
+  bfrd: () => import('./monsters/bfrd.json'),
+}
+
+export interface PresetRef {
+  name: string
+  cr: string
+  meta: string
+  source: SourceId
+  i: number
+}
+
+let indexCache: Promise<PresetRef[]> | null = null
+export function loadPresetIndex(): Promise<PresetRef[]> {
+  indexCache ??= import('./monsters/index.json').then((m) =>
+    (m.default as [string, string, string, SourceId, number][]).map(([name, cr, meta, source, i]) => ({ name, cr, meta, source, i })),
+  )
+  return indexCache
+}
+
+const chunkCache = new Map<SourceId, Promise<RawMonster[]>>()
+export function loadPreset(ref: PresetRef): Promise<RawMonster> {
+  let chunk = chunkCache.get(ref.source)
+  if (!chunk) {
+    chunk = CHUNKS[ref.source]().then((m) => m.default as RawMonster[])
+    chunk.catch(() => chunkCache.delete(ref.source))
+    chunkCache.set(ref.source, chunk)
+  }
+  return chunk.then((list) => list[ref.i])
+}
+
+let libraryCache: Promise<Library> | null = null
+export function loadSrdLibrary(): Promise<Library> {
+  libraryCache ??= import('./srd-library.json').then((l) => l.default as unknown as Library)
+  return libraryCache
 }
 
 export function buildMonster(raw: RawMonster): Monster {

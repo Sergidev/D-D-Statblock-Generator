@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TOGGLE_SECTIONS, type LibEntry, type LibKind, type Library } from '../data/library'
-import type { RawMonster } from '../data/srd'
+import { loadPreset, SOURCES, SOURCE_BY_ID, type PresetRef, type RawMonster, type SourceId } from '../data/srd'
 import type { SectionKind } from '../types'
 import { DEFAULT_TITLES } from '../lib/util'
 import { useT } from '../i18n'
 
 interface Props {
-  presets: RawMonster[] | null
+  presets: PresetRef[] | null
   library: Library | null
   activeSections: Set<SectionKind>
   currentName: string
@@ -21,6 +21,15 @@ interface Props {
 }
 
 const KINDS: LibKind[] = ['traits', 'actions', 'reactions', 'legendary']
+const SOURCES_KEY = 'dndsb:hiddenSources'
+const savedHidden = (): Set<SourceId> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? '[]')
+    return new Set(Array.isArray(v) ? v.filter((x): x is SourceId => x in SOURCE_BY_ID) : [])
+  } catch {
+    return new Set()
+  }
+}
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export function LibraryPanel({ presets, library, activeSections, currentName, onPreset, reading, onReadImage, onInsert, onToggleSection, shortName, properName, onRename }: Props) {
@@ -29,6 +38,10 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
   const [lq, setLq] = useState('')
   const [kind, setKind] = useState<LibKind>('traits')
   const [open, setOpen] = useState(false)
+  const [hidden, setHidden] = useState<Set<SourceId>>(savedHidden)
+  const [showBooks, setShowBooks] = useState(false)
+  const [pending, setPending] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -38,17 +51,52 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
     window.addEventListener('mousedown', close)
     return () => window.removeEventListener('mousedown', close)
   }, [open])
-  const pick = (m: RawMonster | null) => {
+  const done = (m: RawMonster | null) => {
     onPreset(m)
     setOpen(false)
     setPq('')
   }
+  const pick = (ref: PresetRef) => {
+    const key = `${ref.source}:${ref.i}`
+    setPending(key)
+    setLoadError(false)
+    loadPreset(ref)
+      .then((raw) => {
+        setPending((cur) => {
+          if (cur === key) done(raw)
+          return cur === key ? null : cur
+        })
+      })
+      .catch(() => {
+        setPending(null)
+        setLoadError(true)
+      })
+  }
+  const toggleSource = (id: SourceId) => {
+    const next = new Set(hidden)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setHidden(next)
+    try {
+      localStorage.setItem(SOURCES_KEY, JSON.stringify([...next]))
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  const counts = useMemo(() => {
+    const c: Partial<Record<SourceId, number>> = {}
+    for (const m of presets ?? []) c[m.source] = (c[m.source] ?? 0) + 1
+    return c
+  }, [presets])
 
   const filteredPresets = useMemo(() => {
     if (!presets) return []
     const q = norm(pq.trim())
-    return q ? presets.filter((m) => norm(m.name).includes(q) || norm(m.meta).includes(q)) : presets
-  }, [presets, pq])
+    const inSource = hidden.size ? presets.filter((m) => !hidden.has(m.source)) : presets
+    return q ? inSource.filter((m) => norm(m.name).includes(q) || norm(m.meta).includes(q)) : inSource
+  }, [presets, pq, hidden])
+  const shownBooks = SOURCES.length - hidden.size
 
   const q = norm(lq.trim())
   const kindsToShow = q ? KINDS : [kind]
@@ -63,21 +111,54 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
         </button>
         {open && (
           <div className="dropdown-panel">
-            <input className="search" autoFocus placeholder={t.searchMonsters} value={pq} onChange={(e) => setPq(e.target.value)} />
+            <input
+              className="search"
+              autoFocus
+              placeholder={`Search ${presets ? presets.length.toLocaleString('en') + ' ' : ''}monsters…`}
+              value={pq}
+              onChange={(e) => setPq(e.target.value)}
+            />
+            <button className="books-toggle" aria-expanded={showBooks} onClick={() => setShowBooks((v) => !v)}>
+              <span>
+                Books: {shownBooks === SOURCES.length ? 'all' : `${shownBooks} of ${SOURCES.length}`}
+              </span>
+              <span className="caret" aria-hidden>{showBooks ? '▴' : '▾'}</span>
+            </button>
+            {showBooks && (
+              <div className="books">
+                {SOURCES.map((s) => (
+                  <label key={s.id} className="check book">
+                    <input type="checkbox" checked={!hidden.has(s.id)} onChange={() => toggleSource(s.id)} />
+                    <span className="book-name">{s.label}</span>
+                    <span className="row-meta">{counts[s.id] ?? ''}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {loadError && <div className="row muted">Couldn't load that monster. Check your connection and try again.</div>}
             <div className="list presets-list">
               {!pq && (
-                <button className="row" onClick={() => pick(null)}>
+                <button className="row" onClick={() => done(null)}>
                   <span className="row-name">{t.blank}</span>
                 </button>
               )}
               {!presets && <div className="row muted">{t.loading}</div>}
-              {filteredPresets.map((m) => (
-                <button key={m.name} className={`row ${m.name === currentName ? 'current' : ''}`} onClick={() => pick(m)} title={m.meta}>
-                  <span className="row-name">{m.name}</span>
-                  <span className="row-meta">CR {m.cr}</span>
-                </button>
-              ))}
-              {presets && pq && filteredPresets.length === 0 && <div className="row muted">{t.noResults}</div>}
+              {filteredPresets.map((m) => {
+                const key = `${m.source}:${m.i}`
+                return (
+                  <button
+                    key={key}
+                    className={`row ${m.name === currentName ? 'current' : ''}`}
+                    onClick={() => pick(m)}
+                    title={`${m.meta} · ${SOURCE_BY_ID[m.source].label}`}
+                  >
+                    <span className="row-name">{m.name}</span>
+                    {shownBooks > 1 && <span className="row-src">{SOURCE_BY_ID[m.source].short}</span>}
+                    <span className="row-meta">{pending === key ? '…' : `CR ${m.cr}`}</span>
+                  </button>
+                )
+              })}
+              {presets && filteredPresets.length === 0 && <div className="row muted">{shownBooks ? t.noResults : 'Turn on at least one book.'}</div>}
             </div>
           </div>
         )}

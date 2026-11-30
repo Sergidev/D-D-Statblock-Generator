@@ -98,7 +98,7 @@ const es = {
 }
 
 const en: typeof es = {
-  searchMonsters: 'Search monsters (322 from the SRD)…',
+  searchMonsters: 'Search monsters…',
   searchAbilities: 'Search abilities…',
   blank: '— Blank —',
   choosePreset: 'Choose a monster…',
@@ -119,7 +119,7 @@ const en: typeof es = {
   imageFormat: 'Image format',
   loadedPreset: 'Loaded {name}. Ctrl+Z to undo.',
   presets: 'Start from a monster',
-  presetsHint: 'One click loads the monster. All are from the SRD 5.1.',
+  presetsHint: 'One click loads the monster. All come from open-licensed books.',
   library: 'Abilities',
   libraryHint: "One click adds it to the stat block; add the same one as often as you like. The creature's name is filled in for you.",
   search: 'Search…',
