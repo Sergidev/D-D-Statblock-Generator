@@ -201,3 +201,9 @@
 .sb-line:hover .sb-remove-line, .sb-remove-line:focus-visible { opacity: .8; }
 .sb-remove-line:hover { opacity: 1; background: color-mix(in srgb, var(--sb-accent) 15%, #fffaf0); }
 @media (hover: none) { .sb-remove-line { opacity: .6; } }
+
+/* Export ▾ menu in the top bar */
+.export-menu-wrap { position: relative; }
+.export-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 260px; }
+.export-menu button { display: flex; flex-direction: column; gap: 2px; }
+.export-menu button span { font-size: 12px; opacity: .75; }

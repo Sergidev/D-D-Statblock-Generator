@@ -4,6 +4,8 @@ import './fonts'
 import './App.css'
 import { StatBlock } from './components/StatBlock'
 import { FormatPanel } from './components/FormatPanel'
+import { ExportMenu } from './components/ExportMenu'
+import { toFoundry, toHomebrewery } from './lib/exportFormats'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
 import { TipsPanel } from './components/TipsPanel'
@@ -278,6 +280,25 @@ export default function App() {
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${slug(monster.name)}.json`)
   }
 
+  /** Foundry VTT: a dnd5e NPC actor file for "Import Data". */
+  const exportFoundry = () => {
+    const data = toFoundry(monster)
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `fvtt-${slug(monster.name)}.json`)
+    flash('Saved for Foundry VTT. In Foundry, create an NPC, right-click it, choose Import Data and pick this file.', 7000)
+  }
+
+  /** The Homebrewery: copy a V3 monster block to paste into a brew. */
+  const copyHomebrewery = async () => {
+    const text = toHomebrewery(monster, { wide: format.columns === 2, showProf: format.showProfBonus })
+    try {
+      await navigator.clipboard.writeText(text)
+      flash('Copied for The Homebrewery. Paste it into your brew.', 5000)
+    } catch {
+      downloadBlob(new Blob([text], { type: 'text/markdown' }), `${slug(monster.name)}-homebrewery.md`)
+      flash("Couldn't copy, so it was downloaded as a text file instead.", 5000)
+    }
+  }
+
   const loadJson = async (file?: File) => {
     if (!file) return
     try {
@@ -364,6 +385,10 @@ export default function App() {
             </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
             <button className="btn ghost" onClick={saveJson}>{t.saveJson}</button>
+            <ExportMenu
+              onFoundry={exportFoundry}
+              onHomebrewery={copyHomebrewery}
+            />
             <button className="btn primary" onClick={exportImage} disabled={busy}>
               {busy ? t.exporting : `${t.downloadImage} (${format.exportType.toUpperCase()})`}
             </button>
