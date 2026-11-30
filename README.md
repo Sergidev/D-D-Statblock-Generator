@@ -40,7 +40,7 @@ npm run dev      # http://localhost:5173
 npm run build    # static site in dist/
 ```
 
-Stack: React 19 + TypeScript + Vite, `html-to-image` for PNG export, self-hosted fonts via Fontsource. No backend; it deploys as a static site. It is hosted on Cloudflare (Workers static assets, connected to `main`; build `npm run build`, output `dist`), with cookieless Cloudflare Web Analytics loaded from `index.html`. `worker/index.js` serves the static build and handles `POST /api/feedback` from the in-app Feedback form, storing each message in the `FEEDBACK` KV namespace (Cloudflare dashboard → Storage & databases → KV). Run `npx wrangler dev` to test it locally.
+Stack: React 19 + TypeScript + Vite, `modern-screenshot` for JPG/PNG export, `tesseract.js` for the Load from image beta, self-hosted fonts via Fontsource. No backend; it deploys as a static site. It is hosted on Cloudflare (Workers static assets, connected to `main`; build `npm run build`, output `dist`), with cookieless Cloudflare Web Analytics loaded from `index.html`. `worker/index.js` serves the static build and handles `POST /api/feedback` from the in-app Feedback form, storing each message in the `FEEDBACK` KV namespace (Cloudflare dashboard → Storage & databases → KV). Run `npx wrangler dev` to test it locally.
 
 ## Project layout
 
