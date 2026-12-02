@@ -15,6 +15,7 @@ import { DEFAULT_FORMAT } from './themes'
 import { KOFI_URL } from './config'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import type { FormatOptions, Monster, SaveFile, SectionKind } from './types'
+import { SAVE_APP } from './types'
 import { downloadBlob, downloadDataUrl, ensureSection, newEntry, slug, withIds } from './lib/util'
 import { generalizeMonster, toShortcut } from './lib/template'
 import { fromStatblock5e, isStatblock5e } from './lib/importMonster'
@@ -113,7 +114,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const data: SaveFile = { app: 'statforge', version: 1, monster, format, token: { settings: token, source } }
+    const data: SaveFile = { app: SAVE_APP, version: 1, monster, format, token: { settings: token, source } }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
@@ -276,7 +277,7 @@ export default function App() {
   }
 
   const saveJson = () => {
-    const data: SaveFile = { app: 'statforge', version: 1, monster, format, token: { settings: token, source } }
+    const data: SaveFile = { app: SAVE_APP, version: 1, monster, format, token: { settings: token, source } }
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${slug(monster.name)}.json`)
   }
 
