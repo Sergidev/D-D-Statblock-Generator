@@ -76,8 +76,11 @@ export interface FormatOptions {
   showProfBonus: boolean
 }
 
+export const SAVE_APP = '5e-statblock-generator'
+
 export interface SaveFile {
-  app: 'statforge'
+  /** Files saved before the rename say 'statforge'; both load. */
+  app: typeof SAVE_APP | 'statforge'
   version: 1
   monster: Monster
   format: FormatOptions
