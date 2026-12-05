@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 
 // Phrases italicised automatically, as in classic stat blocks.
 export const AUTO_ITALIC =
-  /(Melee or Ranged Weapon Attack:|Melee or Ranged Spell Attack:|Melee Weapon Attack:|Ranged Weapon Attack:|Melee Spell Attack:|Ranged Spell Attack:|Melee Attack Roll:|Ranged Attack Roll:|Melee or Ranged Attack Roll:|Hit:|Miss:|Hit or Miss:|Failure:|Success:|Failure or Success:|Trigger:|Response:)/g
+  /(Melee or Ranged Weapon Attack:|Melee or Ranged Spell Attack:|Melee Weapon Attack:|Ranged Weapon Attack:|Melee Spell Attack:|Ranged Spell Attack:|Melee Attack Roll:|Ranged Attack Roll:|Melee or Ranged Attack Roll:|Hit:|Miss:|Hit or Miss:|Failure:|Success:|Failure or Success:|Trigger:|Response:|Ataque con arma cuerpo a cuerpo o a distancia:|Ataque con arma cuerpo a cuerpo:|Ataque con arma a distancia:|Ataque de conjuro cuerpo a cuerpo:|Ataque de conjuro a distancia:|Impacto:|Fallo:|Éxito:|Desencadenante:|Respuesta:)/g
 
 function autoItalic(s: string, key: string): ReactNode[] {
   const parts = s.split(AUTO_ITALIC)

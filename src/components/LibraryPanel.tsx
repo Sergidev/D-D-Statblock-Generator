@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { TOGGLE_SECTIONS, type LibEntry, type LibKind, type Library } from '../data/library'
 import { loadPreset, SOURCES, SOURCE_BY_ID, type PresetRef, type RawMonster, type SourceId } from '../data/srd'
 import type { SectionKind } from '../types'
-import { DEFAULT_TITLES } from '../lib/util'
 import { useT } from '../i18n'
 
 interface Props {
@@ -29,6 +28,8 @@ const savedHidden = (): Set<SourceId> => {
   }
 }
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+/** Translated abilities also match their English name. */
+const matches = (e: LibEntry, q: string) => norm(e.name).includes(q) || (!!e.en && norm(e.en).includes(q))
 
 export function LibraryPanel({ presets, library, activeSections, currentName, onPreset, onInsert, onToggleSection, shortName, properName, onRename }: Props) {
   const t = useT()
@@ -112,13 +113,13 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
             <input
               className="search"
               autoFocus
-              placeholder={`Search ${presets ? presets.length.toLocaleString('en') + ' ' : ''}monsters…`}
+              placeholder={t.searchMonstersN.replace('{n}', presets ? presets.length.toLocaleString(t.locale) + ' ' : '')}
               value={pq}
               onChange={(e) => setPq(e.target.value)}
             />
             <button className="books-toggle" aria-expanded={showBooks} onClick={() => setShowBooks((v) => !v)}>
               <span>
-                Books: {shownBooks === SOURCES.length ? 'all' : `${shownBooks} of ${SOURCES.length}`}
+                {t.books}: {shownBooks === SOURCES.length ? t.booksAll : t.booksSome.replace('{n}', String(shownBooks)).replace('{total}', String(SOURCES.length))}
               </span>
               <span className="caret" aria-hidden>{showBooks ? '▴' : '▾'}</span>
             </button>
@@ -133,7 +134,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
                 ))}
               </div>
             )}
-            {loadError && <div className="row muted">Couldn't load that monster. Check your connection and try again.</div>}
+            {loadError && <div className="row muted">{t.presetLoadError}</div>}
             <div className="list presets-list">
               {!pq && (
                 <button className="row" onClick={() => done(null)}>
@@ -156,7 +157,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
                   </button>
                 )
               })}
-              {presets && filteredPresets.length === 0 && <div className="row muted">{shownBooks ? t.noResults : 'Turn on at least one book.'}</div>}
+              {presets && filteredPresets.length === 0 && <div className="row muted">{shownBooks ? t.noResults : t.booksNone}</div>}
             </div>
           </div>
         )}
@@ -164,7 +165,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
 
 
       <label className="field rename">
-        <span>Refer to it in texts as</span>
+        <span>{t.referAs}</span>
         <input
           className="search"
           value={shortName}
@@ -173,7 +174,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
         />
       </label>
       <label className="check small-check">
-        <input type="checkbox" checked={properName} onChange={(e) => onRename({ properName: e.target.checked })} /> Proper name (no "the")
+        <input type="checkbox" checked={properName} onChange={(e) => onRename({ properName: e.target.checked })} /> {t.properName}
       </label>
 
       <h2>{t.sections}</h2>
@@ -183,7 +184,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
           return (
             <button key={k} className={`toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => onToggleSection(k)}>
               <span className="switch" aria-hidden />
-              {DEFAULT_TITLES[k]}
+              {t[`sec_${k}` as `sec_${typeof k}`]}
             </button>
           )
         })}
@@ -203,14 +204,14 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
       {!library && <div className="row muted">{t.loading}</div>}
       {library &&
         kindsToShow.map((k) => {
-          const items = q ? library[k].filter((e) => norm(e.name).includes(q)) : library[k]
+          const items = q ? library[k].filter((e) => matches(e, q)) : library[k]
           if (q && !items.length) return null
           return (
             <div key={k}>
               {q && <h3>{t[`lib_${k}`]}</h3>}
               <div className="list lib-list">
                 {items.map((e) => (
-                  <button key={e.name} className="row" title={e.text.replace(/\{the\}/gi, 'the creature')} onClick={() => onInsert(k, e)}>
+                  <button key={e.en ?? e.name} className="row" title={e.text.replace(/\{the\}/gi, t.theCreature)} onClick={() => onInsert(k, e)}>
                     <span className="row-plus" aria-hidden>+</span>
                     <span className="row-name">{e.name}</span>
                   </button>
@@ -219,7 +220,7 @@ export function LibraryPanel({ presets, library, activeSections, currentName, on
             </div>
           )
         })}
-      {library && q && KINDS.every((k) => !library[k].some((e) => norm(e.name).includes(q))) && <div className="row muted">{t.noResults}</div>}
+      {library && q && KINDS.every((k) => !library[k].some((e) => matches(e, q))) && <div className="row muted">{t.noResults}</div>}
       <p className="hint small">{t.libraryHint}</p>
     </div>
   )

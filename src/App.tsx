@@ -9,8 +9,8 @@ import { toFoundry, toHomebrewery } from './lib/exportFormats'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
 import { TipsPanel } from './components/TipsPanel'
-import { blankMonster, buildMonster, loadPresetIndex, loadSrdLibrary, starterMonster, type PresetRef, type RawMonster } from './data/srd'
-import { mergeLibrary, SECTION_TEMPLATES, type LibEntry, type LibKind, type Library } from './data/library'
+import { blankMonster, buildMonster, loadLibraryEs, loadPresetIndex, loadSrdLibrary, starterMonster, type PresetRef, type RawMonster } from './data/srd'
+import { mergeLibrary, SECTION_TEMPLATES, SECTION_TEMPLATES_ES, translateLibrary, type LibEntry, type LibKind, type Library, type LibraryTranslation } from './data/library'
 import { DEFAULT_FORMAT } from './themes'
 import { KOFI_URL } from './config'
 import { FeedbackDialog } from './components/FeedbackDialog'
@@ -23,7 +23,7 @@ import { DEFAULT_TOKEN, renderTokenBlob, type TokenSettings } from './lib/token'
 import { useHistory } from './lib/useHistory'
 import { closestName, NotAStatblockError, readStatblockImage } from './lib/readImage'
 import { useTheme } from './lib/useTheme'
-import { DICTS, I18nContext } from './i18n'
+import { DICTS, I18nContext, initialLang, saveLang, type Lang } from './i18n'
 
 const STORAGE_KEY = 'statforge:v1'
 const BG_FILL: Record<FormatOptions['background'], string> = {
@@ -104,7 +104,12 @@ export default function App() {
   const closeFeedback = useCallback(() => setShowFeedback(false), [])
   const [undoReset, setUndoReset] = useState<(() => void) | null>(null)
   const undoTimer = useRef(0)
-  const t = DICTS.en
+  const [lang, setLang] = useState<Lang>(initialLang)
+  const t = DICTS[lang]
+  const switchLang = (l: Lang) => {
+    setLang(l)
+    saveLang(l)
+  }
   const blockRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -112,6 +117,18 @@ export default function App() {
     loadPresetIndex().then(setPresets)
     loadSrdLibrary().then((l) => setLibrary(mergeLibrary(l)))
   }, [])
+
+  // In Spanish, the ability library and the section templates are shown and inserted in Spanish.
+  const [libraryEs, setLibraryEs] = useState<LibraryTranslation | null>(null)
+  useEffect(() => {
+    document.documentElement.lang = lang
+    if (lang === 'es' && !libraryEs) loadLibraryEs().then(setLibraryEs).catch(() => {})
+  }, [lang, libraryEs])
+  const shownLibrary = useMemo(
+    () => (library && lang === 'es' && libraryEs ? translateLibrary(library, libraryEs) : library),
+    [library, lang, libraryEs],
+  )
+  const templates = lang === 'es' ? SECTION_TEMPLATES_ES : SECTION_TEMPLATES
 
   useEffect(() => {
     const data: SaveFile = { app: SAVE_APP, version: 1, monster, format, token: { settings: token, source } }
@@ -172,12 +189,12 @@ export default function App() {
       if (presets) raw.name = closestName(raw.name, presets.map((p) => p.name))
       const m = keepLayout(generalizeMonster(buildMonster(raw)))
       history.set(m)
-      flash(`Read ${m.name} from the image. Check the numbers, this is a beta. Ctrl+Z to undo.`, 6000)
+      flash(t.readImageOk.replace('{name}', m.name), 6000)
     } catch (e) {
       flash(
         e instanceof NotAStatblockError
-          ? "That image doesn't look like a stat block. Try a clear, straight screenshot of one."
-          : "Couldn't read that image. Please try again.",
+          ? t.readImageNotStatblock
+          : t.readImageError,
         6000,
       )
     } finally {
@@ -193,7 +210,7 @@ export default function App() {
 
   const insert = (kind: LibKind, entry: LibEntry) => {
     const fill = toShortcut
-    const [m, sid] = ensureSection(monster, kind, kind === 'legendary' ? { intro: fill(SECTION_TEMPLATES.legendary?.intro) } : {})
+    const [m, sid] = ensureSection(monster, kind, kind === 'legendary' ? { intro: fill(templates.legendary?.intro) } : {})
     history.set({
       ...m,
       sections: m.sections.map((s) =>
@@ -209,7 +226,7 @@ export default function App() {
       history.set({ ...monster, sections: monster.sections.filter((s) => s.kind !== kind) })
       return
     }
-    const tpl = SECTION_TEMPLATES[kind]
+    const tpl = templates[kind]
     const fill = toShortcut
     const [m, sid] = ensureSection(monster, kind, { intro: fill(tpl?.intro), outro: fill(tpl?.outro) })
     history.set({
@@ -285,9 +302,9 @@ export default function App() {
   const exportFoundry = () => {
     const { actor, report } = toFoundry(monster)
     downloadBlob(new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' }), `fvtt-${slug(monster.name)}.json`)
-    const rolls = report.rollable ? `${report.rollable} ${report.rollable === 1 ? 'ability rolls' : 'abilities roll'} in Foundry. ` : ''
-    const check = report.textOnly.length ? `Kept as text, finish by hand: ${report.textOnly.join(', ')}. ` : ''
-    flash(`Saved for Foundry VTT. ${rolls}${check}In Foundry, create an NPC, right-click it in the Actors list, choose Import Data and pick this file.`, 10000)
+    const rolls = report.rollable ? (report.rollable === 1 ? t.foundryRollsOne : t.foundryRolls).replace('{n}', String(report.rollable)) + ' ' : ''
+    const check = report.textOnly.length ? t.foundryTextOnly.replace('{list}', report.textOnly.join(', ')) + ' ' : ''
+    flash(`${t.foundrySaved} ${rolls}${check}${t.foundryHowTo}`, 10000)
   }
 
   /** The Homebrewery: copy a V3 monster block to paste into a brew. */
@@ -295,10 +312,10 @@ export default function App() {
     const text = toHomebrewery(monster, { wide: format.columns === 2, showProf: format.showProfBonus })
     try {
       await navigator.clipboard.writeText(text)
-      flash('Copied for The Homebrewery. Paste it into your brew.', 5000)
+      flash(t.hbCopied, 5000)
     } catch {
       downloadBlob(new Blob([text], { type: 'text/markdown' }), `${slug(monster.name)}-homebrewery.md`)
-      flash("Couldn't copy, so it was downloaded as a text file instead.", 5000)
+      flash(t.hbDownloaded, 5000)
     }
   }
 
@@ -357,7 +374,7 @@ export default function App() {
     <I18nContext.Provider value={t}>
       <div className="app">
         <header className="topbar">
-          <button className="brand" onClick={startOver} title="Start over: reset the stat block, token and settings to defaults">
+          <button className="brand" onClick={startOver} title={t.startOverHint}>
             <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
               <path d="M16 2 29 9.5v13L16 30 3 22.5v-13Z" fill="#7a1f12" />
               <path d="M16 7 24.5 12v8L16 25l-8.5-5v-8Z" fill="none" stroke="#f1dfb5" strokeWidth="1.6" />
@@ -367,23 +384,27 @@ export default function App() {
           </button>
           <div className="toolbar">
             {KOFI_URL && (
-              <a className="btn kofi" href={KOFI_URL} target="_blank" rel="noopener noreferrer" title="Enjoying the tool? Buy me a coffee on Ko-fi">
-                <span aria-hidden>☕</span> Support
+              <a className="btn kofi" href={KOFI_URL} target="_blank" rel="noopener noreferrer" title={t.kofiHint}>
+                <span aria-hidden>☕</span> {t.support}
               </a>
             )}
-            <button className="btn ghost" onClick={() => setShowFeedback(true)} title="Report a bug or suggest an idea">Feedback</button>
+            <button className="btn ghost" onClick={() => setShowFeedback(true)} title={t.feedbackHint}>{t.feedback}</button>
             <button
               className="btn ghost icon"
               onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? t.toLight : t.toDark}
+              aria-label={theme === 'dark' ? t.toLight : t.toDark}
             >
               {theme === 'dark' ? '☀' : '☾'}
             </button>
+            <div className="seg lang-switch" role="group" aria-label={t.language}>
+              <button className={lang === 'en' ? 'on' : ''} onClick={() => switchLang('en')} title="English">EN</button>
+              <button className={lang === 'es' ? 'on' : ''} onClick={() => switchLang('es')} title="Español">ES</button>
+            </div>
             {/* left: site actions next to the title · right: file buttons */}
             <span className="grow" />
-            <button className="btn ghost load-image" onClick={() => imageRef.current?.click()} disabled={reading !== null} title="Upload a picture of a stat block and the app will try to read it">
-              {reading === null ? 'Load from image' : `Reading… ${reading}%`}
+            <button className="btn ghost load-image" onClick={() => imageRef.current?.click()} disabled={reading !== null} title={t.loadImageHint}>
+              {reading === null ? t.loadImage : t.reading.replace('{n}', String(reading))}
               <span className="beta">beta</span>
             </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>{t.loadJson}</button>
@@ -406,7 +427,7 @@ export default function App() {
           <aside className="side left">
             <LibraryPanel
               presets={presets}
-              library={library}
+              library={shownLibrary}
               activeSections={activeSections}
               currentName={monster.name}
               onPreset={applyPreset}
@@ -420,7 +441,7 @@ export default function App() {
           <section className="center">
             <div className="tips-bar">
               <button className={`btn tips-toggle ${showTips ? 'on' : ''}`} onClick={toggleTips} aria-expanded={showTips}>
-                {showTips ? 'Hide tips' : 'Show tips'}
+                {showTips ? t.hideTips : t.showTips}
               </button>
             </div>
             {showTips && <TipsPanel monster={monster} />}
@@ -429,16 +450,15 @@ export default function App() {
             </div>
             <footer className="footer">
               <p>
-                Your monsters are saved in this browser only, so use <b>Download JSON</b> to keep a backup.
-                {' '}Found a bug or have an idea? <button className="linklike" onClick={() => setShowFeedback(true)}>Tell me here</button>.
+                {t.footSaved1}<b>{t.saveJson}</b>{t.footSaved2}
+                {' '}{t.footIdea} <button className="linklike" onClick={() => setShowFeedback(true)}>{t.footTellMe}</button>.
               </p>
               <p>
-                {t.attribution} Other preset monsters come from the SRD 5.2 and the Black Flag Reference Document (CC BY 4.0) and from Open Game Content
-                under the OGL 1.0a. See <a href="/licenses.html">licenses and credits</a>.
+                {t.attribution} {t.footOther} <a href="/licenses.html">{t.footLicenses}</a>.
               </p>
               {KOFI_URL && (
                 <p>
-                  Free to use. If it helps your table, you can <a href={KOFI_URL} target="_blank" rel="noopener noreferrer">buy me a coffee on Ko‑fi</a>.
+                  {t.footFree} <a href={KOFI_URL} target="_blank" rel="noopener noreferrer">{t.footKofi}</a>.
                 </p>
               )}
             </footer>
@@ -466,8 +486,8 @@ export default function App() {
         {toast && !undoReset && <div className="toast" role="status">{toast}</div>}
         {undoReset && (
           <div className="toast" role="status">
-            Started over with a fresh stat block.
-            <button className="toast-action" onClick={undoReset}>Undo</button>
+            {t.startedOver}
+            <button className="toast-action" onClick={undoReset}>{t.undo}</button>
           </div>
         )}
       </div>
