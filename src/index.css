@@ -96,6 +96,10 @@ button, input, select { font: inherit; color: inherit; }
 .btn.kofi { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; background: linear-gradient(#e7c56a, #c99a2e); color: #2a1a05; border-color: #a87516; font-weight: 600; }
 .btn.kofi:hover { background: linear-gradient(#f6d77e, #d9aa3a); border-color: #c99a2e; }
 .topbar .check { color: #d9cbb0; }
+.seg.lang-switch { border-color: #5a4836; flex: none; }
+.seg.lang-switch button { background: transparent; color: #e9dcc2; padding: 6px 9px; font-weight: 600; letter-spacing: .04em; }
+.seg.lang-switch button + button { border-left-color: #5a4836; }
+.seg.lang-switch button:hover:not(.on) { color: #fff; }
 .toolbar .grow { flex: 1; }
 .tips-bar { display: flex; justify-content: center; margin: 2px 0 8px; }
 .tips-toggle { font-size: 12.5px; padding: 3px 12px; border-radius: 999px; }

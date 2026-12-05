@@ -3,7 +3,7 @@
 // separate chunk fetched only when one of its monsters is picked.
 import type { Monster, Section } from '../types'
 import { DEFAULT_TITLES, uid } from '../lib/util'
-import type { Library } from './library'
+import type { Library, LibraryTranslation } from './library'
 
 type RawSection = Omit<Section, 'id' | 'title' | 'entries'> & { entries: { name: string; text: string }[] }
 export type RawMonster = Omit<Monster, 'sections'> & { sections: RawSection[] }
@@ -64,6 +64,14 @@ export function loadPreset(ref: PresetRef): Promise<RawMonster> {
     chunkCache.set(ref.source, chunk)
   }
   return chunk.then((list) => list[ref.i])
+}
+
+let esCache: Promise<LibraryTranslation> | null = null
+/** Spanish names and texts for the ability library, loaded only when the site is in Spanish. */
+export function loadLibraryEs(): Promise<LibraryTranslation> {
+  esCache ??= import('./srd-library.es.json').then((l) => l.default as unknown as LibraryTranslation)
+  esCache.catch(() => (esCache = null))
+  return esCache
 }
 
 let libraryCache: Promise<Library> | null = null

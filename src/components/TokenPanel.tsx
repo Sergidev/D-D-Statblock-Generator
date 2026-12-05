@@ -202,7 +202,7 @@ export function TokenPanel({ settings: s, onSettings, source, onSource, onRender
             <span>{t.material}</span>
             <div className="materials">
               {MATERIALS.map((m) => (
-                <button key={m.id} title={m.label} aria-label={m.label} className={`material ${s.material === m.id ? 'on' : ''}`} onClick={() => set({ material: m.id })}>
+                <button key={m.id} title={t[`mat_${m.id}` as keyof typeof t] ?? m.label} aria-label={t[`mat_${m.id}` as keyof typeof t] ?? m.label} className={`material ${s.material === m.id ? 'on' : ''}`} onClick={() => set({ material: m.id })}>
                   <Swatch stops={m.stops} />
                 </button>
               ))}

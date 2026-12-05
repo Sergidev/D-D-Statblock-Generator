@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Monster } from '../types'
+import { useT } from '../i18n'
 import {
   bonusFor, buildSenses, CONDITIONS, DAMAGE_PHRASES, DAMAGE_TYPES, damageCustom, hasDamage, hasItem,
   LANGUAGE_PHRASES, LANGUAGES, parseSenses, parseTelepathy, passivePerception, profOf, RANGES, SAVE_ABILS,
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function PropPicker({ kind, monster, value, onChange, autoOpen, onClose }: Props) {
+  const t = useT()
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   // A freshly added line opens its picker straight away.
@@ -54,8 +56,8 @@ export function PropPicker({ kind, monster, value, onChange, autoOpen, onClose }
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (pop.current?.contains(t) || btn.current?.contains(t)) return
+      const target = e.target as Node
+      if (pop.current?.contains(target) || btn.current?.contains(target)) return
       close()
     }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
@@ -80,7 +82,7 @@ export function PropPicker({ kind, monster, value, onChange, autoOpen, onClose }
       <button
         ref={btn}
         className={`sb-pick no-export ${open ? 'on' : ''}`}
-        title="Pick from a list"
+        title={t.pk_pick}
         onClick={() => {
           if (open) return close()
           setOpen(true)
@@ -93,7 +95,7 @@ export function PropPicker({ kind, monster, value, onChange, autoOpen, onClose }
           <div ref={pop} className="picker" >
             <PickerBody kind={kind} monster={monster} value={value} onChange={onChange} />
             <div className="picker-foot">
-              <button className="picker-done" onClick={close}>Done</button>
+              <button className="picker-done" onClick={close}>{t.pk_done}</button>
             </div>
           </div>,
           document.body,
@@ -117,6 +119,7 @@ function Custom({ placeholder, onAdd, suggestions }: { placeholder: string; onAd
     setText('')
   }
   const listId = useId()
+  const t = useT()
   return (
     <div className="picker-custom">
       <input
@@ -126,7 +129,7 @@ function Custom({ placeholder, onAdd, suggestions }: { placeholder: string; onAd
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && add()}
       />
-      <button onClick={add} disabled={!text.trim()}>Add</button>
+      <button onClick={add} disabled={!text.trim()}>{t.addEntry}</button>
       {suggestions && (
         <datalist id={listId}>
           {suggestions.map((s) => <option key={s} value={s} />)}
@@ -138,11 +141,12 @@ function Custom({ placeholder, onAdd, suggestions }: { placeholder: string; onAd
 
 /** Hand-written entries that aren't in the lists, shown as removable chips. */
 function Extras({ items, onRemove }: { items: string[]; onRemove: (s: string) => void }) {
+  const t = useT()
   if (!items.length) return null
   return (
     <div className="chips">
       {items.map((s) => (
-        <button key={s} className="chip chip-on chip-custom" onClick={() => onRemove(s)} title="Remove">
+        <button key={s} className="chip chip-on chip-custom" onClick={() => onRemove(s)} title={t.remove}>
           {s} <span aria-hidden>✕</span>
         </button>
       ))}
@@ -151,10 +155,11 @@ function Extras({ items, onRemove }: { items: string[]; onRemove: (s: string) =>
 }
 
 function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen' | 'onClose'>) {
+  const t = useT()
   if (kind === 'saves') {
     return (
       <>
-        <div className="picker-title">Saving throw proficiencies</div>
+        <div className="picker-title">{t.pk_saves}</div>
         <div className="chips chips-6">
           {SAVE_ABILS.map((a) => {
             const p = profOf(value, a.label, m, a.key)
@@ -165,7 +170,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
             )
           })}
         </div>
-        <p className="picker-hint">Bonuses update when you change abilities or CR.</p>
+        <p className="picker-hint">{t.pk_savesHint}</p>
       </>
     )
   }
@@ -174,7 +179,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
     const custom = splitList(value).filter((it) => !SKILLS.some((s) => it.toLowerCase().startsWith(s.name.toLowerCase() + ' ')))
     return (
       <>
-        <div className="picker-title">Skills <span className="picker-sub">click: proficient · again: expertise · again: off</span></div>
+        <div className="picker-title">{t.pk_skills} <span className="picker-sub">{t.pk_skillsSub}</span></div>
         <div className="chips chips-2">
           {SKILLS.map((s) => {
             const p = profOf(value, s.name, m, s.abil)
@@ -187,7 +192,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
           })}
         </div>
         <Extras items={custom} onRemove={(it) => onChange(splitList(value).filter((x) => x !== it).join(', '))} />
-        <p className="picker-hint">★ = expertise (double proficiency). Bonuses update with abilities and CR.</p>
+        <p className="picker-hint">{t.pk_skillsHint}</p>
       </>
     )
   }
@@ -196,7 +201,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
     const custom = damageCustom(value)
     return (
       <>
-        <div className="picker-title">Damage types</div>
+        <div className="picker-title">{t.pk_damage}</div>
         <div className="chips">
           {DAMAGE_TYPES.map((d) => (
             <Chip key={d} on={hasDamage(value, d)} onClick={() => onChange(toggleDamage(value, d))}>{d}</Chip>
@@ -204,7 +209,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
         </div>
         {kind !== 'vulnerabilities' && (
           <>
-            <div className="picker-title">Common phrases</div>
+            <div className="picker-title">{t.pk_phrases}</div>
             <div className="chips chips-1">
               {DAMAGE_PHRASES.map((d) => (
                 <Chip key={d} on={hasDamage(value, d)} onClick={() => onChange(toggleDamage(value, d))}>{d}</Chip>
@@ -213,7 +218,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
           </>
         )}
         <Extras items={custom} onRemove={(it) => onChange(toggleDamage(value, it))} />
-        <Custom placeholder="Custom, e.g. piercing from magic weapons" onAdd={(v) => onChange(toggleDamage(value, v))} />
+        <Custom placeholder={t.pk_damagePh} onAdd={(v) => onChange(toggleDamage(value, v))} />
       </>
     )
   }
@@ -222,14 +227,14 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
     const custom = splitList(value).filter((it) => !CONDITIONS.includes(it.toLowerCase()))
     return (
       <>
-        <div className="picker-title">Conditions</div>
+        <div className="picker-title">{t.pk_conditions}</div>
         <div className="chips">
           {CONDITIONS.map((c) => (
             <Chip key={c} on={hasItem(value, c)} onClick={() => onChange(toggleItem(value, c, CONDITIONS))}>{c}</Chip>
           ))}
         </div>
         <Extras items={custom} onRemove={(it) => onChange(toggleItem(value, it))} />
-        <Custom placeholder="Custom condition" onAdd={(v) => onChange(toggleItem(value, v, CONDITIONS))} />
+        <Custom placeholder={t.pk_conditionPh} onAdd={(v) => onChange(toggleItem(value, v, CONDITIONS))} />
       </>
     )
   }
@@ -240,7 +245,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
     const commit = (r: Record<string, number>, c: string[]) => onChange(buildSenses(r, c, pp))
     return (
       <>
-        <div className="picker-title">Senses</div>
+        <div className="picker-title">{t.pk_senses}</div>
         <div className="sense-rows">
           {SENSES.map((s) => (
             <div key={s} className="sense-row">
@@ -259,7 +264,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
                   type="number"
                   min={0}
                   step={5}
-                  title="Other range (ft.)"
+                  title={t.pk_otherRange}
                   value={ranges[s] && !RANGES.includes(ranges[s]) ? ranges[s] : ''}
                   placeholder="ft."
                   onChange={(e) => commit({ ...ranges, [s]: Math.max(0, Number(e.target.value) || 0) }, custom)}
@@ -270,11 +275,11 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
         </div>
         <Extras items={custom} onRemove={(it) => commit(ranges, custom.filter((x) => x !== it))} />
         <Custom
-          placeholder="Custom, e.g. blindsight 30 ft. (blind beyond this radius)"
+          placeholder={t.pk_sensesPh}
           onAdd={(v) => commit(ranges, [...custom, v])}
         />
         <p className="picker-hint">
-          Passive Perception {pp} is calculated for you (10 + Wisdom{profOf(m.props.skills ?? '', 'Perception') ? ' + Perception' : ''}).
+          {t.pk_passive.replace('{n}', String(pp)).replace('{formula}', profOf(m.props.skills ?? '', 'Perception') ? t.pk_passiveProf : t.pk_passiveBase)}
         </p>
       </>
     )
@@ -288,13 +293,13 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
   const keepTele = (v: string) => setTelepathy(v, tele)
   return (
     <>
-      <div className="picker-title">Languages</div>
+      <div className="picker-title">{t.pk_languages}</div>
       <div className="chips">
         {LANGUAGES.map((l) => (
           <Chip key={l} on={hasItem(value, l)} onClick={() => onChange(keepTele(toggleItem(value, l, LANGUAGES)))}>{l}</Chip>
         ))}
       </div>
-      <div className="picker-title">Telepathy</div>
+      <div className="picker-title">{t.pk_telepathy}</div>
       <div className="ranges">
         {[30, 60, 120].map((r) => (
           <button key={r} className={tele === r ? 'on' : ''} onClick={() => onChange(setTelepathy(value, tele === r ? 0 : r))}>
@@ -312,7 +317,7 @@ function PickerBody({ kind, monster: m, value, onChange }: Omit<Props, 'autoOpen
       </div>
       <Extras items={custom} onRemove={(it) => onChange(keepTele(toggleItem(value, it)))} />
       <Custom
-        placeholder="Custom, or pick a phrase"
+        placeholder={t.pk_languagesPh}
         suggestions={LANGUAGE_PHRASES}
         onAdd={(v) => onChange(keepTele(toggleItem(value, v, LANGUAGES)))}
       />

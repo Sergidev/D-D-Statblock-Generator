@@ -28,7 +28,7 @@ export function FormatPanel({ format: f, onChange, scale, onScale }: Props) {
           {THEMES.map((th) => (
             <button
               key={th.id}
-              title={th.label}
+              title={t[`th_${th.id}` as keyof typeof t] ?? th.label}
               className={`swatch ${f.theme === th.id ? 'on' : ''}`}
               style={{ background: th.values.background === 'dark' ? '#2a2420' : '#efe2c4', color: th.values.accent, borderColor: th.values.bar }}
               onClick={() => set({ theme: th.id, ...th.values })}

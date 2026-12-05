@@ -410,7 +410,7 @@ function SectionView({
       )}
       <div className="sb-add-entry-row no-export">
         <div className="sb-add-entry">
-          <button onClick={addEntry}>＋ {t.addEntry}{s.kind === 'traits' ? ' trait' : ''}</button>
+          <button onClick={addEntry}>＋ {s.kind === 'traits' ? t.addTrait : t.addEntry}</button>
         </div>
       </div>
     </>
