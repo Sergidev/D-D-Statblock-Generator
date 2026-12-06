@@ -5,6 +5,7 @@ import './App.css'
 import { StatBlock } from './components/StatBlock'
 import { FormatPanel } from './components/FormatPanel'
 import { ExportMenu } from './components/ExportMenu'
+import { openInStrongholds } from './lib/strongholds'
 import { toFoundry, toHomebrewery } from './lib/exportFormats'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
@@ -298,6 +299,17 @@ export default function App() {
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${slug(monster.name)}.json`)
   }
 
+  /** Strongholds & Wyverns: open its bestiary in a new tab with this creature loaded. */
+  const openStrongholds = () => {
+    // 'statforge' is the app id the Strongholds & Wyverns importer was written against.
+    const payload = { app: 'statforge', version: 1, monster, token: { source } }
+    openInStrongholds(payload, (r, error) => {
+      if (r === 'blocked') flash(t.swBlocked)
+      else if (r === 'failed') flash(t.swFailed + (error ? ` (${error})` : ''))
+      else if (r === 'timeout') flash(t.swTimeout)
+    })
+  }
+
   /** Foundry VTT: a dnd5e NPC actor file for "Import Data". */
   const exportFoundry = () => {
     const { actor, report } = toFoundry(monster)
@@ -416,6 +428,7 @@ export default function App() {
                 { label: t.saveJson, hint: t.exportJsonHint, onPick: saveJson },
                 { label: 'Foundry VTT', hint: t.exportFoundryHint, onPick: exportFoundry },
                 { label: 'The Homebrewery', hint: t.exportHbHint, onPick: copyHomebrewery },
+                { label: 'Strongholds & Wyverns', hint: t.exportSwHint, onPick: openStrongholds },
               ]}
             />
             <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => { readImage(e.target.files?.[0]); e.target.value = '' }} />
