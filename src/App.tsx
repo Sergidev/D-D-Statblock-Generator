@@ -5,7 +5,8 @@ import './App.css'
 import { StatBlock } from './components/StatBlock'
 import { FormatPanel } from './components/FormatPanel'
 import { ExportMenu } from './components/ExportMenu'
-import { openInStrongholds } from './lib/strongholds'
+import { openInStrongholds, receiveFromStrongholds } from './lib/strongholds'
+import { fromStrongholds, isStrongholds, pickStrongholdsCreature, strongholdsImage } from './lib/fromStrongholds'
 import { toFoundry, toHomebrewery } from './lib/exportFormats'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
@@ -42,6 +43,10 @@ interface Saved {
 }
 
 function parseSave(data: Partial<SaveFile> & Partial<Monster>): Saved {
+  if (isStrongholds(data)) {
+    const creature = pickStrongholdsCreature(data)!
+    return { monster: generalizeMonster(fromStrongholds(creature)), format: DEFAULT_FORMAT, token: DEFAULT_TOKEN, source: strongholdsImage(data, creature) }
+  }
   if (isStatblock5e(data)) {
     return { monster: generalizeMonster(fromStatblock5e(data as Record<string, unknown>)), format: DEFAULT_FORMAT, token: DEFAULT_TOKEN, source: null }
   }
@@ -298,6 +303,20 @@ export default function App() {
     const data: SaveFile = { app: SAVE_APP, version: 1, monster, format, token: { settings: token, source } }
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${slug(monster.name)}.json`)
   }
+
+  // Strongholds & Wyverns can open this site with a creature to load (see receiveFromStrongholds).
+  const loadRef = useRef<(payload: unknown) => void>(() => {})
+  useEffect(() => {
+    loadRef.current = (payload) => {
+      if (!isStrongholds(payload)) throw new Error('No creature found in the data')
+      const s = parseSave(payload as Partial<SaveFile>)
+      // Keep the creature's own proper-name setting (from its alias) instead of the current one.
+      history.set(s.monster.properName === undefined ? keepLayout(s.monster) : s.monster)
+      if (s.source) setSource(s.source)
+      flash(t.swReceived.replace('{name}', s.monster.name), 6000)
+    }
+  })
+  useEffect(() => receiveFromStrongholds((p) => loadRef.current(p)) ?? undefined, [])
 
   /** Strongholds & Wyverns: open its bestiary in a new tab with this creature loaded. */
   const openStrongholds = () => {
