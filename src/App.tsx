@@ -308,8 +308,17 @@ export default function App() {
   const loadRef = useRef<(payload: unknown) => void>(() => {})
   useEffect(() => {
     loadRef.current = (payload) => {
-      if (!isStrongholds(payload)) throw new Error('No creature found in the data')
-      const s = parseSave(payload as Partial<SaveFile>)
+      if (!isStrongholds(payload)) {
+        flash(t.swReceiveFailed, 8000)
+        throw new Error('No creature found in the data')
+      }
+      let s: Saved
+      try {
+        s = parseSave(payload as Partial<SaveFile>)
+      } catch (e) {
+        flash(t.swReceiveFailed, 8000)
+        throw e
+      }
       // Keep the creature's own proper-name setting (from its alias) instead of the current one.
       history.set(s.monster.properName === undefined ? keepLayout(s.monster) : s.monster)
       if (s.source) setSource(s.source)
