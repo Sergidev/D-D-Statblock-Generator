@@ -14,16 +14,40 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`)
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
-/** The creature inside whatever Strongholds & Wyverns sent: a full export, a list, or one creature. */
-export function pickStrongholdsCreature(data: unknown): Obj | null {
-  if (isObj(data) && Array.isArray(data.globalNpcs)) return pickStrongholdsCreature(data.globalNpcs)
-  if (Array.isArray(data)) return (data.find((x) => isStrongholdsCreature(x)) as Obj | undefined) ?? null
-  if (isObj(data) && isObj(data.npc)) return pickStrongholdsCreature(data.npc)
-  return isStrongholdsCreature(data) ? (data as Obj) : null
+/**
+ * The creature inside whatever Strongholds & Wyverns sent: a full export (its creatures can sit in
+ * globalNpcs, npcs or any other list), a list, a wrapper like { npc } / { creature }, or one creature.
+ */
+export function pickStrongholdsCreature(data: unknown, depth = 0): Obj | null {
+  if (isStrongholdsCreature(data)) return data as Obj
+  if (depth > 3) return null
+  if (Array.isArray(data)) {
+    for (const x of data) {
+      const found = pickStrongholdsCreature(x, depth + 1)
+      if (found) return found
+    }
+    return null
+  }
+  if (!isObj(data)) return null
+  // Likely places first, then every other object or list.
+  const keys = ['globalNpcs', 'npcs', 'creatures', 'npc', 'creature', 'monster', 'data', 'payload']
+  for (const k of [...keys, ...Object.keys(data).filter((k) => !keys.includes(k))]) {
+    const v = data[k]
+    if (v && typeof v === 'object') {
+      const found = pickStrongholdsCreature(v, depth + 1)
+      if (found) return found
+    }
+  }
+  return null
 }
 
+const CREATURE_KEYS = ['stats', 'abilities', 'abilityScores', 'actionsList', 'actions', 'ac', 'hp', 'maxHp', 'cr', 'creatureType', 'isCreature']
+
 function isStrongholdsCreature(d: unknown): boolean {
-  return isObj(d) && typeof d.name === 'string' && (isObj(d.stats) || Array.isArray(d.actionsList))
+  if (!isObj(d) || typeof d.name !== 'string' || !d.name.trim()) return false
+  // Our own save files ({ monster: { sections } }) are handled elsewhere.
+  if (Array.isArray(d.sections)) return false
+  return CREATURE_KEYS.filter((k) => k in d).length >= 2
 }
 
 /** True for Strongholds & Wyverns JSON (so "Load JSON" accepts its export files too). */
@@ -102,32 +126,60 @@ function labelled(text: string) {
   return out
 }
 
+const FULL: Record<AbilityKey, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
+
+/** A score stored as 14, "14", or { score: 14 }, under "str", "STR" or "strength". */
+function abilityScore(stats: Obj, k: AbilityKey) {
+  const v = stats[k] ?? stats[k.toUpperCase()] ?? stats[FULL[k]] ?? stats[cap(FULL[k])]
+  const n = Number(isObj(v) ? (v.score ?? v.value) : v)
+  return Number.isFinite(n) && n > 0 ? n : 10
+}
+
+/** Text value that may also arrive as a number, a list, or { value }. */
+const text = (v: unknown): string =>
+  Array.isArray(v) ? v.map(text).filter(Boolean).join(', ') : isObj(v) ? text(v.value ?? v.text ?? v.name ?? '') : str(v)
+
+/** "Name: text" / "Name (…) - text" paragraphs, for creatures whose abilities only exist as one text field. */
+function entriesFromText(block: string): Entry[] {
+  return block
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const m = /^([^.:\n]{1,80}?)(?:\s*\([^)]*\))?\s*(?::|\.|\s-\s)\s*([\s\S]+)$/.exec(p)
+      return { id: uid(), name: m ? m[1].trim() : '', text: m ? m[2].trim() : p }
+    })
+}
+
 export function fromStrongholds(d: Obj): Monster {
-  const stats = isObj(d.stats) ? d.stats : {}
+  const stats = [d.stats, d.abilities, d.abilityScores].find(isObj) ?? {}
   const abilities = Object.fromEntries(
-    ABILITY_KEYS.map((k) => [k, Number(stats[k] ?? stats[k.toUpperCase()]) || 10]),
+    ABILITY_KEYS.map((k) => [k, abilityScore(stats, k)]),
   ) as Record<AbilityKey, number>
 
   const saves = isObj(d.savingThrows) ? d.savingThrows : {}
-  const saveText = ABILITY_KEYS.filter((k) => saves[k] !== undefined && saves[k] !== '')
-    .map((k) => `${cap(k)} ${signed(Number(saves[k]))}`)
-    .join(', ')
+  const saveText =
+    typeof d.savingThrows === 'string'
+      ? d.savingThrows.replace(/^saving throws:\s*/i, '')
+      : ABILITY_KEYS.filter((k) => Number.isFinite(Number(saves[k])) && saves[k] !== '' && saves[k] !== null)
+          .map((k) => `${cap(k)} ${signed(Number(saves[k]))}`)
+          .join(', ')
 
-  const skillField = labelled(str(d.skills))
+  const skillField = labelled(isObj(d.skills) ? Object.entries(d.skills).map(([k, v]) => `${cap(k)} ${signed(Number(v))}`).join(', ') : text(d.skills))
   const skills = skillField.skills ?? skillField[''] ?? ''
-  const languages = str(d.languages) || skillField.languages || '—'
-  const senses = str(d.senses) || skillField.senses || ''
+  const languages = text(d.languages) || skillField.languages || '—'
+  const senses = text(d.senses) || skillField.senses || ''
 
   const type = str(d.creatureType)
   const meta = [str(d.size), type && lowerFirst(type)].filter(Boolean).join(' ') + (str(d.alignment) ? `, ${str(d.alignment).toLowerCase()}` : '')
 
-  const hp = str(d.maxHp) || str(d.hp) || '1'
+  const hp = text(d.maxHp) || text(d.hp) || text(d.hitPoints) || '1'
   const hitDice = str(d.hitDice)
 
   // Sections, in the order this app shows them.
   const texts = sectionTexts(str(d.notes))
   const grouped = new Map<SectionKind, Entry[]>()
-  const actions = Array.isArray(d.actionsList) ? d.actionsList.filter(isObj) : []
+  const actions = (Array.isArray(d.actionsList) ? d.actionsList : Array.isArray(d.actions) ? d.actions : []).filter(isObj)
   for (const a of actions) {
     const kind = KIND[str(a.actionType).toLowerCase()] ?? 'actions'
     const text = str(a.notes) || str(a.description) || attackText(a)
@@ -135,6 +187,8 @@ export function fromStrongholds(d: Obj): Monster {
     list.push({ id: uid(), name: entryName(a, kind), text })
     grouped.set(kind, list)
   }
+  // Creatures with no ability list but a plain "actions" text get one entry per paragraph.
+  if (!actions.length && typeof d.actions === 'string' && d.actions.trim()) grouped.set('actions', entriesFromText(d.actions))
   const legendaryCount = Number(d.legendaryActionsCount) || 3
   const sections: Section[] = SECTION_ORDER.filter((k) => grouped.has(k) || k === 'traits' || k === 'actions').map((kind) => {
     const tpl = SECTION_TEMPLATES[kind]
@@ -151,21 +205,21 @@ export function fromStrongholds(d: Obj): Monster {
     name,
     ...(alias && alias !== name ? { shortName: alias, properName: /^[A-Z]/.test(alias) } : {}),
     meta: meta || 'Medium creature, unaligned',
-    ac: str(d.ac) || '10',
+    ac: text(d.ac) || text(d.armorClass) || '10',
     hp: hitDice && !hp.includes('(') ? `${hp} (${hitDice})` : hp,
-    speed: str(d.speed) || '30 ft.',
+    speed: text(d.speed) || '30 ft.',
     abilities,
     props: {
       ...(saveText ? { saves: saveText } : {}),
       ...(skills ? { skills } : {}),
-      ...(str(d.damageVulnerabilities) ? { vulnerabilities: str(d.damageVulnerabilities) } : {}),
-      ...(str(d.damageResistances) ? { resistances: str(d.damageResistances) } : {}),
-      ...(str(d.damageImmunities) ? { immunities: str(d.damageImmunities) } : {}),
-      ...(str(d.conditionImmunities) ? { conditionImmunities: str(d.conditionImmunities) } : {}),
+      ...(text(d.damageVulnerabilities) ? { vulnerabilities: text(d.damageVulnerabilities) } : {}),
+      ...(text(d.damageResistances) ? { resistances: text(d.damageResistances) } : {}),
+      ...(text(d.damageImmunities) ? { immunities: text(d.damageImmunities) } : {}),
+      ...(text(d.conditionImmunities) ? { conditionImmunities: text(d.conditionImmunities) } : {}),
     },
     senses: senses || 'passive Perception 10',
     languages,
-    cr: str(d.cr) || '1',
+    cr: text(d.cr) || text(d.challenge) || '1',
     sections,
   }
 }
