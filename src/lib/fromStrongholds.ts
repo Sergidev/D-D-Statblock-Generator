@@ -90,20 +90,75 @@ function sectionTexts(notes: string) {
   return out
 }
 
-/** Text for an action that came without a description, built from its attack fields. */
+const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+/** Average of "2d6" plus a bonus like "+4": 11. NaN when the dice can't be read. */
+function average(dice: string, bonus = '') {
+  const m = /^(\d*)d(\d+)$/i.exec(dice.replace(/\s/g, ''))
+  if (!m) return NaN
+  const n = Number(m[1] || 1)
+  const b = Number(bonus.replace(/\s/g, '').replace('−', '-')) || 0
+  return Math.max(1, Math.floor((n * (Number(m[2]) + 1)) / 2 + b))
+}
+
+/** "5 (1d6 + 2) piercing damage"; falls back to the raw dice when they can't be averaged. */
+function damage(dice: string, bonus: string, type: string) {
+  const b = bonus.replace(/\s/g, '')
+  const avg = average(dice, b)
+  const formula = b && Number(b) ? `${dice} ${Number(b) < 0 ? '−' : '+'} ${Math.abs(Number(b))}` : dice
+  return `${Number.isFinite(avg) ? `${avg} (${formula})` : formula} ${type.toLowerCase()} damage`.replace(/\s+/g, ' ')
+}
+
+const RANGED_NAME = /\b(bow|crossbow|sling|dart|blowgun|net|shot|bolt|ray|arrow|spit)\b/i
+
+/** True when an action's notes are only weapon properties ("Light, Loading, Range 30/120"), not a description. */
+const onlyProperties = (notes: string) => !!notes && !/hit:|attack|saving throw|damage|\. [A-Z]/i.test(notes)
+
+/** SRD-style text for an attack that came as fields (bonus, dice, type, range) without a written description. */
 function attackText(a: Obj) {
   const bonus = str(a.attackBonus)
   const dice = str(a.damageDice)
   if (!bonus && !dice) return ''
+  const notes = str(a.notes)
+  const where = `${str(a.range)} ${notes}`
+  const range = /range\s*(\d+(?:\s*\/\s*\d+)?)/i.exec(where)?.[1]?.replace(/\s/g, '')
+  const reach = /reach\s*(\d+)/i.exec(where)?.[1]
+  const thrown = /thrown/i.test(notes)
+  const ranged = !thrown && (!!range || RANGED_NAME.test(str(a.name))) && !reach
   const parts: string[] = []
-  if (bonus) parts.push(`Weapon Attack: ${bonus} to hit${str(a.range) ? `, ${lowerFirst(str(a.range))}` : ''}, one target.`)
-  if (dice) {
-    const dmg = `${dice}${str(a.damageBonus)} ${str(a.damageType).toLowerCase()}`.trim()
-    const extra = str(a.secondaryDamageDice) ? ` plus ${str(a.secondaryDamageDice)} ${str(a.secondaryDamageType).toLowerCase()}`.trimEnd() : ''
-    parts.push(`Hit: ${dmg} damage${extra}.`)
+  if (bonus) {
+    const kind = thrown && range ? 'Melee or Ranged Weapon Attack' : ranged ? 'Ranged Weapon Attack' : 'Melee Weapon Attack'
+    const span = thrown && range ? `reach ${reach ?? 5} ft. or range ${range} ft.` : ranged ? (range ? `range ${range} ft.` : '') : `reach ${reach ?? 5} ft.`
+    const sign = /^[+−-]/.test(bonus) ? bonus : `+${bonus}`
+    parts.push(`${kind}: ${sign} to hit${span ? `, ${span}` : ''}, one target.`)
   }
-  if (str(a.saveDc)) parts.push(`DC ${str(a.saveDc)} ${str(a.saveAbility)} saving throw.`)
+  if (dice) {
+    const extra = str(a.secondaryDamageDice) ? ` plus ${damage(str(a.secondaryDamageDice), '', str(a.secondaryDamageType))}` : ''
+    parts.push(`Hit: ${damage(dice, str(a.damageBonus), str(a.damageType))}${extra}.`)
+  }
+  if (str(a.saveDc)) {
+    const abil = ABILITY_KEYS.find((k) => str(a.saveAbility).toLowerCase().startsWith(k))
+    parts.push(`The target must succeed on a DC ${str(a.saveDc)} ${abil ? cap(FULL[abil]) : str(a.saveAbility)} saving throw.`)
+  }
   return parts.join(' ')
+}
+
+// Challenge rating from hit points and damage per round, as the usual monster-building table does
+// (used only when the creature arrives without one). [CR, max HP, max damage per round]
+const CR_TABLE: [string, number, number][] = [
+  ['0', 6, 1], ['1/8', 35, 3], ['1/4', 49, 5], ['1/2', 70, 8], ['1', 85, 14], ['2', 100, 20], ['3', 115, 26],
+  ['4', 130, 32], ['5', 145, 38], ['6', 160, 44], ['7', 175, 50], ['8', 190, 56], ['9', 205, 62], ['10', 220, 68],
+  ['11', 235, 74], ['12', 250, 80], ['13', 265, 86], ['14', 280, 92], ['15', 295, 98], ['16', 310, 104],
+  ['17', 325, 110], ['18', 340, 116], ['19', 355, 122], ['20', 400, 140], ['21', 445, 158], ['22', 490, 176],
+  ['23', 535, 194], ['24', 580, 212], ['25', 625, 230], ['26', 670, 248], ['27', 715, 266], ['28', 760, 284],
+  ['29', 805, 302], ['30', 850, 320],
+]
+function estimateCr(hp: number, dpr: number) {
+  const idx = (v: number, col: 1 | 2) => {
+    const i = CR_TABLE.findIndex((r) => v <= r[col])
+    return i < 0 ? CR_TABLE.length - 1 : i
+  }
+  return CR_TABLE[Math.round((idx(hp, 1) + idx(dpr, 2)) / 2)][0]
 }
 
 function entryName(a: Obj, kind: SectionKind) {
@@ -182,10 +237,20 @@ export function fromStrongholds(d: Obj): Monster {
   const actions = (Array.isArray(d.actionsList) ? d.actionsList : Array.isArray(d.actions) ? d.actions : []).filter(isObj)
   for (const a of actions) {
     const kind = KIND[str(a.actionType).toLowerCase()] ?? 'actions'
-    const text = str(a.notes) || str(a.description) || attackText(a)
+    const notes = str(a.notes) || str(a.description)
+    // Attacks whose notes only list weapon properties get a full attack line built from their fields.
+    const text = (onlyProperties(notes) && attackText(a)) || notes || attackText(a)
     const list = grouped.get(kind) ?? []
     list.push({ id: uid(), name: entryName(a, kind), text })
     grouped.set(kind, list)
+  }
+  // "Multiattack: 2 attacks" can sit in the skills field; it belongs at the top of the actions.
+  const multi = skillField.multiattack
+  const actionList = grouped.get('actions') ?? []
+  if (multi && !actionList.some((e) => /^multiattack/i.test(e.name))) {
+    const n = /^(\d+)\s+attacks?\b/i.exec(multi)
+    const sentence = n ? `[MON] makes ${NUM_WORDS[Number(n[1])] ?? n[1]} attacks.` : cap(multi.replace(/\.?$/, '.'))
+    grouped.set('actions', [{ id: uid(), name: 'Multiattack', text: sentence }, ...actionList])
   }
   // Creatures with no ability list but a plain "actions" text get one entry per paragraph.
   if (!actions.length && typeof d.actions === 'string' && d.actions.trim()) grouped.set('actions', entriesFromText(d.actions))
@@ -199,6 +264,15 @@ export function fromStrongholds(d: Obj): Monster {
     return { id: uid(), kind, title: kind === 'traits' ? '' : DEFAULT_TITLES[kind], intro, outro, entries: grouped.get(kind) ?? [] }
   })
 
+  // Missing CR: estimate it from hit points and the damage the creature deals per round.
+  let cr = text(d.cr) || text(d.challenge)
+  if (!cr) {
+    const attacks = actions.map((a) => average(str(a.damageDice), str(a.damageBonus)) + (average(str(a.secondaryDamageDice)) || 0)).filter(Number.isFinite)
+    const best = attacks.length ? Math.max(...attacks) : 0
+    const count = Number(/^(\d+)/.exec(multi ?? '')?.[1]) || 1
+    cr = estimateCr(Number.parseInt(hp, 10) || 1, best * count)
+  }
+
   const alias = Array.isArray(d.aliases) ? str(d.aliases[0]) : ''
   const name = str(d.name) || 'Creature'
   return {
@@ -207,7 +281,7 @@ export function fromStrongholds(d: Obj): Monster {
     meta: meta || 'Medium creature, unaligned',
     ac: text(d.ac) || text(d.armorClass) || '10',
     hp: hitDice && !hp.includes('(') ? `${hp} (${hitDice})` : hp,
-    speed: text(d.speed) || '30 ft.',
+    speed: (text(d.speed) || '30 ft.').replace(/\bft\b(?!\.)/g, 'ft.'),
     abilities,
     props: {
       ...(saveText ? { saves: saveText } : {}),
@@ -217,9 +291,9 @@ export function fromStrongholds(d: Obj): Monster {
       ...(text(d.damageImmunities) ? { immunities: text(d.damageImmunities) } : {}),
       ...(text(d.conditionImmunities) ? { conditionImmunities: text(d.conditionImmunities) } : {}),
     },
-    senses: senses || 'passive Perception 10',
+    senses: senses || `passive Perception ${10 + Math.floor((abilities.wis - 10) / 2)}`,
     languages,
-    cr: text(d.cr) || text(d.challenge) || '1',
+    cr,
     sections,
   }
 }
