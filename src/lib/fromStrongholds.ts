@@ -306,3 +306,62 @@ export function strongholdsImage(data: unknown, creature: Obj): string | null {
   // Only embedded images: a picture from another site can't be drawn into the token and exported.
   return /^data:image\//.test(src) ? src : null
 }
+
+const KINDS: SectionKind[] = ['traits', 'actions', 'bonus', 'reactions', 'legendary', 'mythic', 'lair', 'regional']
+
+/**
+ * Tidies a monster in this app's own format that another app built by hand (numbers where we keep
+ * text, missing fields, sections without intro/outro), so the editor never meets a wrong type.
+ */
+export function normalizeMonster(raw: Obj, base: Monster): Monster {
+  const s = (k: string, fallback: string) => text(raw[k]) || fallback
+  const props: Monster['props'] = {}
+  if (isObj(raw.props)) for (const [k, v] of Object.entries(raw.props)) if (text(v)) props[k as keyof Monster['props']] = text(v)
+  const stats = isObj(raw.abilities) ? raw.abilities : {}
+  const sections: Section[] = (Array.isArray(raw.sections) ? raw.sections : []).filter(isObj).map((sec) => {
+    const kind = KINDS.includes(sec.kind as SectionKind) ? (sec.kind as SectionKind) : 'actions'
+    return {
+      id: str(sec.id) || uid(),
+      kind,
+      title: typeof sec.title === 'string' ? sec.title : kind === 'traits' ? '' : DEFAULT_TITLES[kind],
+      intro: str(sec.intro),
+      outro: str(sec.outro),
+      entries: (Array.isArray(sec.entries) ? sec.entries : []).filter(isObj).map((e) => ({ id: str(e.id) || uid(), name: str(e.name), text: str(e.text) })),
+    }
+  })
+  // "Multiattack: 2 attacks" sent as a skill belongs at the top of the actions.
+  const multi = /^\s*multiattack:\s*(.+)$/im.exec(props.skills ?? '')
+  if (multi) {
+    props.skills = props.skills!.replace(multi[0], '').trim().replace(/^,\s*|,\s*$/g, '') || undefined
+    if (!props.skills) delete props.skills
+    let actions = sections.find((x) => x.kind === 'actions')
+    if (!actions) {
+      actions = { id: uid(), kind: 'actions', title: DEFAULT_TITLES.actions, intro: '', outro: '', entries: [] }
+      sections.push(actions)
+    }
+    if (!actions.entries.some((e) => /^multiattack/i.test(e.name))) {
+      const n = /^(\d+)\s+attacks?\b/i.exec(multi[1].trim())
+      const sentence = n ? `[MON] makes ${NUM_WORDS[Number(n[1])] ?? n[1]} attacks.` : cap(multi[1].trim().replace(/\.?$/, '.'))
+      actions.entries.unshift({ id: uid(), name: 'Multiattack', text: sentence })
+    }
+  }
+  sections.sort((a, b) => SECTION_ORDER.indexOf(a.kind) - SECTION_ORDER.indexOf(b.kind))
+  return {
+    ...base,
+    name: s('name', base.name),
+    ...(raw.shortName ? { shortName: str(raw.shortName) } : {}),
+    ...(typeof raw.properName === 'boolean' ? { properName: raw.properName } : {}),
+    meta: s('meta', base.meta),
+    ac: s('ac', base.ac),
+    hp: s('hp', base.hp),
+    speed: s('speed', base.speed).replace(/\bft\b(?!\.)/g, 'ft.'),
+    abilities: Object.fromEntries(ABILITY_KEYS.map((k) => [k, abilityScore(stats, k)])) as Record<AbilityKey, number>,
+    props,
+    senses: s('senses', `passive Perception ${10 + Math.floor((abilityScore(stats, 'wis') - 10) / 2)}`),
+    languages: s('languages', '—'),
+    cr: s('cr', base.cr),
+    ...(typeof raw.profBonus === 'number' ? { profBonus: raw.profBonus } : {}),
+    ...(typeof raw.columnBreak === 'string' ? { columnBreak: raw.columnBreak } : {}),
+    sections: sections.length ? sections : base.sections,
+  }
+}
