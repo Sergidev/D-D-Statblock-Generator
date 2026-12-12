@@ -6,7 +6,7 @@ import { StatBlock } from './components/StatBlock'
 import { FormatPanel } from './components/FormatPanel'
 import { ExportMenu } from './components/ExportMenu'
 import { openInStrongholds, receiveFromStrongholds } from './lib/strongholds'
-import { fromStrongholds, isStrongholds, pickStrongholdsCreature, strongholdsImage } from './lib/fromStrongholds'
+import { fromStrongholds, isStrongholds, normalizeMonster, pickStrongholdsCreature, strongholdsImage } from './lib/fromStrongholds'
 import { toFoundry, toHomebrewery } from './lib/exportFormats'
 import { LibraryPanel } from './components/LibraryPanel'
 import { TokenPanel } from './components/TokenPanel'
@@ -54,7 +54,7 @@ function parseSave(data: Partial<SaveFile> & Partial<Monster>): Saved {
   if (!m || typeof m.name !== 'string' || !Array.isArray(m.sections)) throw new Error('bad file')
   const token = (data.token?.settings ?? {}) as Partial<TokenSettings>
   return {
-    monster: withIds({ ...blankMonster(), ...m, props: m.props ?? {}, image: undefined }),
+    monster: withIds({ ...normalizeMonster(m as unknown as Record<string, unknown>, blankMonster()), image: undefined }),
     format: { ...DEFAULT_FORMAT, ...(data.format ?? {}) },
     token: { ...DEFAULT_TOKEN, ...token },
     source: data.token?.source ?? null,
@@ -308,10 +308,6 @@ export default function App() {
   const loadRef = useRef<(payload: unknown) => void>(() => {})
   useEffect(() => {
     loadRef.current = (payload) => {
-      if (!isStrongholds(payload)) {
-        flash(t.swReceiveFailed, 8000)
-        throw new Error('No creature found in the data')
-      }
       let s: Saved
       try {
         s = parseSave(payload as Partial<SaveFile>)
