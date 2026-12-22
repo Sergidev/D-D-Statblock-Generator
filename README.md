@@ -61,6 +61,11 @@ Only the tools this project actually uses:
 1. **Claude Code**: the AI coding agent. It works on the GitHub repo, runs the type check, lint, build and browser tests, and opens a pull request for each change.
 2. **GitHub**: hosts the code. Every change is reviewed and merged there as a pull request.
 3. **Cloudflare Workers**: free hosting that deploys automatically from `main`. It also runs the feedback function (KV storage) and Web Analytics.
+4. **React 19**: the UI library. The whole interface (editable stat block, panels, menus, token editor) is React components.
+5. **TypeScript**: typed JavaScript for all the app code.
+6. **Vite**: the dev server and build tool that turns the app into a static site.
+
+There is no Django or other server framework. The app runs entirely in the browser, and the only server code is a small Cloudflare Worker for the feedback form.
 
 ### 3. Scoring table
 
@@ -71,6 +76,9 @@ Scores from 1 (poor) to 5 (excellent). In **Platform Dependency**, 5 means littl
 | Claude Code | 4 | 3 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | Builds every feature, fix, data conversion, translation and doc. It tests each change before opening a pull request, so changes are merged and live in minutes. The code is plain React/TS/Vite in our own repo, with no lock-in. |
 | GitHub | 4 | 5 | 4 | 4 | 5 | 5 | 5 | 5 | 5 | Free private repo, holding the full history of 40+ pull requests. The review-and-merge flow keeps every AI change visible and easy to undo. |
 | Cloudflare Workers | 3 | 5 | 5 | 3 | 4 | 5 | 5 | 4 | 5 | Free hosting that allows commercial use (ads, Ko-fi). It deploys automatically on every merge and includes KV storage for feedback and cookieless analytics. The site itself is a plain static build that could move to any host. |
+| React 19 | 5 | 5 | 4 | 5 | 5 | 4 | 5 | 5 | 5 | Builds the whole UI: click-to-edit stat block, side panels, export menu, token editor, themes. Free and open source, with a huge ecosystem, and it's the framework AI tools know best. |
+| TypeScript | 3 | 5 | 4 | 5 | 5 | 5 | 5 | 5 | 5 | Catches mistakes in AI-written code before they reach users: every change must pass the type check. It keeps a codebase of 40+ quick changes safe to maintain. |
+| Vite | 3 | 5 | 5 | 5 | 5 | 5 | 4 | 5 | 5 | Instant dev server and fast builds (under a few seconds). It outputs a plain static site, so any host works and Cloudflare deploys it for free. |
 
 ### 4. Selected toolset
 
