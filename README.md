@@ -32,6 +32,58 @@ Text shortcuts, computed live from the monster:
 
 CR and XP: the official table up to CR 30, then, up to CR 99, a cubic fitted to that table (XP ≈ 15.21·CR³ − 398.29·CR² + 3,676.66·CR − 6,421.94, rounded to the nearest 1,000).
 
+## How this project was built: choosing the vibe coding tools
+
+### 1. Needs and project context
+
+**What kind of project is it?**
+A small but feature-rich web application, built fast and improved in short iterations. It started as an MVP (an editable stat block with PNG export) and grew, one pull request at a time, into a public tool. It now has SRD presets, an ability library, a token maker, image reading (OCR), Foundry VTT / Homebrewery exports, a Spanish interface, and a two-way link with another site (Strongholds & Wyverns). It is a frontend-only app with a tiny serverless function for the feedback form.
+
+**Which tasks should the vibe coding tools do?**
+- **UI generation:** the WYSIWYG stat block, side panels, menus, token editor, themes and light/dark mode.
+- **Frontend logic:** stat math (modifiers, proficiency, CR/XP), text shortcuts, undo/redo, autosave, image export, and parsers for other formats (JSON, statblock5e, Foundry, Strongholds & Wyverns, OCR text).
+- **Data work:** converting the SRD 5.1 monsters and abilities into the app's format, and translating the ability library into Spanish.
+- **Small backend and deployment:** the Cloudflare Worker for feedback, the move from Vercel to Cloudflare, and analytics.
+- **Testing and maintenance:** type checks, lint, headless browser tests with screenshots, one pull request per change.
+- **Product and launch support:** naming, licensing (SRD / CC-BY attribution), monetization ideas (Ko-fi), replies to users and partners.
+
+**Limitations and requirements**
+- **Budget:** close to zero. No paid hosting; a custom domain only after the first $10 in Ko-fi donations.
+- **Time:** a solo developer working in the evenings, so changes must be small, fast, and safe to merge in minutes.
+- **Stack:** React 19 + TypeScript + Vite, static hosting, no database, code on GitHub.
+- **Legal:** only open content (SRD 5.1 under CC-BY-4.0, OGL), with attribution. No copying of other tools' code or art, and no publisher or book names in the marketing.
+- **Audience:** desktop users (DMs preparing sessions); mobile is not a priority.
+
+### 2. Shortlisted tools
+
+1. **Claude Code**: an agent that works on the real GitHub repo, runs the build and tests, and opens pull requests.
+2. **Cursor**: an AI code editor for working on the code locally.
+3. **Lovable**: generates a full web app from a prompt, with hosting included.
+4. **Bolt.new**: builds and runs a full-stack app in the browser from a prompt.
+5. **v0**: generates React UI components from prompts.
+
+### 3. Scoring table
+
+Scores from 1 (poor) to 5 (excellent) for this project's needs.
+
+| Criteria | Claude Code | Cursor | Lovable | Bolt.new | v0 |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| UI/UX quality | 4 | 4 | 5 | 4 | 5 |
+| Cost (free tier / fits a ~$0 budget) | 3 | 3 | 3 | 3 | 4 |
+| Speed from idea to live change | 5 | 4 | 5 | 4 | 3 |
+| Control over code and architecture | 5 | 5 | 3 | 3 | 2 |
+| Works with the existing stack (React/TS/Vite, GitHub, Cloudflare) | 5 | 5 | 3 | 3 | 3 |
+| Testing and quality checks (build, lint, browser tests) | 5 | 4 | 2 | 3 | 1 |
+| Non-UI tasks (data conversion, parsers, translations, docs) | 5 | 4 | 2 | 2 | 1 |
+| **Total (out of 35)** | **32** | **29** | **23** | **22** | **19** |
+
+### 4. Selected toolset
+
+- **Main tool: Claude Code.** It does nearly all the work: features, bug fixes, data conversion, translations, tests and documentation. Each change arrives as a GitHub pull request that is reviewed and merged in minutes.
+- **Supporting tools:** GitHub for code and reviews, Cloudflare Workers for free hosting with automatic deploys from `main`, and Cloudflare Web Analytics for traffic.
+
+Following the advice to master one or two tools instead of juggling many, the workflow stays simple: describe the change, review the pull request, merge, and it is live.
+
 ## Development
 
 ```bash
