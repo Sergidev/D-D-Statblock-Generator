@@ -56,26 +56,22 @@ A small but feature-rich web application, built fast and improved in short itera
 
 ### 2. Shortlisted tools
 
-1. **Claude Code**: an agent that works on the real GitHub repo, runs the build and tests, and opens pull requests.
-2. **Cursor**: an AI code editor for working on the code locally.
-3. **Lovable**: generates a full web app from a prompt, with hosting included.
-4. **Bolt.new**: builds and runs a full-stack app in the browser from a prompt.
-5. **v0**: generates React UI components from prompts.
+The five tools from the course comparison (Vercel v0, Replit, Lovable, Windsurf, Cursor), plus three more that fit this project: **Claude Code** (an agent that works on the GitHub repo, runs the build and tests, and opens pull requests), **Bolt.new** (builds and runs an app in the browser from a prompt) and **GitHub Copilot** (AI completion and chat inside the editor).
 
 ### 3. Scoring table
 
-Scores from 1 (poor) to 5 (excellent) for this project's needs.
+Scores from 1 (poor) to 5 (excellent). In **Platform Dependency**, 5 means little lock-in: the code is yours and runs anywhere. The first five rows keep the course's reference scores (Lovable's missing value is filled in). **Your Rating** is how well each tool fits this project's needs.
 
-| Criteria | Claude Code | Cursor | Lovable | Bolt.new | v0 |
-| --- | :---: | :---: | :---: | :---: | :---: |
-| UI/UX quality | 4 | 4 | 5 | 4 | 5 |
-| Cost (free tier / fits a ~$0 budget) | 3 | 3 | 3 | 3 | 4 |
-| Speed from idea to live change | 5 | 4 | 5 | 4 | 3 |
-| Control over code and architecture | 5 | 5 | 3 | 3 | 2 |
-| Works with the existing stack (React/TS/Vite, GitHub, Cloudflare) | 5 | 5 | 3 | 3 | 3 |
-| Testing and quality checks (build, lint, browser tests) | 5 | 4 | 2 | 3 | 1 |
-| Non-UI tasks (data conversion, parsers, translations, docs) | 5 | 4 | 2 | 2 | 1 |
-| **Total (out of 35)** | **32** | **29** | **23** | **22** | **19** |
+| Tool | UI/UX | Cost | Speed | Platform Dependency | Control | Maintainability | Code Quality | Reusability | Your Rating (1-5) | Notes/Justification |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+| Vercel v0 | 5 | 3 | 5 | 2 | 2 | 1 | 5 | 1 | 2 | Great for single UI components, but this app is mostly logic (stat math, parsers, exports, OCR). It is also tied to Vercel, and we left Vercel to avoid paying for hosting. |
+| Replit | 4 | 1 | 4 | 1 | 1 | 3 | 5 | 1 | 1 | Code and hosting live on Replit, and the paid plans break the ~$0 budget. We already use GitHub and free Cloudflare hosting. |
+| Lovable | 5 | 3 | 4 | 3 | 3 | 3 | 4 | 1 | 2 | Fast for a first prototype and syncs to GitHub. It is weaker at the detailed, non-UI work this tool needs (SRD data conversion, Foundry export, translations). |
+| Windsurf | 3 | 5 | 3 | 5 | 5 | 5 | 5 | 5 | 4 | Full control in a local editor and works with any stack. It needs more hands-on time per change than a solo developer working evenings has. |
+| Cursor | 2 | 4 | 3 | 5 | 4 | 5 | 4 | 5 | 4 | Same strengths as Windsurf: our own React/TS/Vite repo, no lock-in. Still needs a local setup and manual testing for every change. |
+| Claude Code | 4 | 3 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | Works straight on the GitHub repo and runs the type check, lint, build and browser tests. Every change arrives as a reviewable pull request that is merged and deployed in minutes. Also handles data, translations and docs. |
+| Bolt.new | 4 | 3 | 5 | 3 | 3 | 3 | 4 | 2 | 2 | Good for quick in-browser demos. Less suited to growing an existing repo through 40+ small, tested pull requests. |
+| GitHub Copilot | 2 | 4 | 3 | 5 | 5 | 4 | 4 | 5 | 3 | Helpful for line-by-line completion while coding by hand, but it doesn't plan or test whole features on its own. |
 
 ### 4. Selected toolset
 
